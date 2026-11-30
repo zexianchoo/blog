@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="456" viewBox="0 0 600 456" role="img" aria-labelledby="title description">
+  <title id="title">Where the lookup can go</title>
+  <desc id="description">Chat sends a request to Hermes. Hermes calls a filename lookup that can access the example workspace. A separate workspace has no connection to the lookup.</desc>
+  <style>
+    svg { --paper: #f4f1fc; --wash: #e9e4f7; --ink: #211a3b; --muted: #594b73; --border: #c9bcdf;
+          --ruler: #7b6b96; --violet: #563ba1; --node: #fff; --agent: #e8ddfa; --scope: #dff3e9;
+          --green: #216348; --idle: #f1edf7; }
+    text { font-family: system-ui, sans-serif; fill: var(--ink); }
+    .label { font-size: 27px; font-weight: 680; fill: var(--muted); }
+    .node { font-size: 32px; font-weight: 700; letter-spacing: -.6px; }
+    .wire { fill: none; stroke: var(--violet); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) {
+      svg { --paper: #211d32; --wash: #33274e; --ink: #faf5ff; --muted: #d1c2e7; --border: #635382;
+            --ruler: #b7a4d5; --violet: #c9b0ff; --node: #342c48; --agent: #463565; --scope: #23483e;
+            --green: #b5ead0; --idle: #31283f; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="wash" x2="1" y2="1">
+      <stop stop-color="var(--paper)"/>
+      <stop offset="1" stop-color="var(--wash)"/>
+    </linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M0 20V0h20" fill="none" stroke="var(--ruler)" stroke-opacity=".14"/>
+    </pattern>
+    <clipPath id="panel"><rect x="1" y="1" width="598" height="454" rx="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="600" height="456" fill="url(#wash)"/>
+    <rect y="234" width="600" height="222" fill="url(#grid)"/>
+  </g>
+  <rect x="1" y="1" width="598" height="454" rx="26" fill="none" stroke="var(--border)" stroke-width="2"/>
+  <path d="M32 234h536" stroke="var(--ruler)" stroke-dasharray="3 7" stroke-width="2" stroke-linecap="round"/>
+
+  <rect x="48" y="34" width="187" height="70" rx="35" fill="var(--node)" stroke="var(--border)" stroke-width="1.5"/>
+  <rect x="347" y="34" width="205" height="70" rx="35" fill="var(--agent)" stroke="var(--border)" stroke-width="1.5"/>
+  <path d="M73 61h23v14H83l-5 5v-5h-5z" class="wire"/>
+  <path d="m373 55 4 9 9 4-9 4-4 9-4-9-9-4 9-4z" class="wire"/>
+  <text class="node" x="111" y="80">Chat</text>
+  <text class="node" x="399" y="80">Hermes</text>
+
+  <rect x="290" y="141" width="262" height="62" rx="13" fill="var(--node)" stroke="var(--border)" stroke-width="1.5"/>
+  <text class="node" x="421" y="183" text-anchor="middle">Filename lookup</text>
+  <path d="M242 69h94m-8-7 8 7-8 7m121 35v21m-6-7 6 7 6-7" class="wire"/>
+  <text class="label" x="48" y="220">Workspace boundary</text>
+  <path d="M421 204v49q0 12-12 12H163q-14 0-14 13v11m-7-8 7 8 7-8" class="wire"/>
+  <circle cx="421" cy="234" r="5" fill="var(--violet)"/>
+
+  <path d="M48 311a14 14 0 0 1 14-14h53l14 13h413a14 14 0 0 1 14 14v22a14 14 0 0 1-14 14H62a14 14 0 0 1-14-14Z"
+        fill="var(--scope)" stroke="var(--green)" stroke-opacity=".62" stroke-width="1.6"/>
+  <path d="m70 334 6 6 11-13" fill="none" stroke="var(--green)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="node" x="103" y="346">Example workspace</text>
+  <text class="label" x="536" y="345" text-anchor="end" style="fill: var(--green)">In scope</text>
+
+  <path d="M48 395a14 14 0 0 1 14-14h53l14 13h413a14 14 0 0 1 14 14v8a14 14 0 0 1-14 14H62a14 14 0 0 1-14-14Z"
+        fill="var(--idle)" stroke="var(--ruler)" stroke-width="1.6" stroke-dasharray="4 5"/>
+  <path d="M72 411h14" stroke="var(--muted)" stroke-width="2.8" stroke-linecap="round"/>
+  <text class="node" x="103" y="422">Other workspace</text>
+  <text class="label" x="536" y="421" text-anchor="end">Out of scope</text>
+</svg>

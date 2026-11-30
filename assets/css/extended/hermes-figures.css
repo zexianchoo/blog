@@ -1,0 +1,8 @@
+.post-content .hermes-figure img {
+    height: auto;
+    color-scheme: light;
+}
+
+.dark .post-content .hermes-figure img {
+    color-scheme: dark;
+}
