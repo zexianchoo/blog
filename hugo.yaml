@@ -6,6 +6,8 @@ enableRobotsTXT: true
 buildDrafts: true
 buildFuture: false
 buildExpired: false
+pagination:
+  pagerSize: 24
 
 services:
   disqus:

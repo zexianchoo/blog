@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="496" viewBox="0 0 600 496" role="img" aria-labelledby="title description">
+<title id="title">TodoChoo capture and retry</title>
+<desc id="description">A repeated request recovers its receipt without adding a second task.</desc>
+<style>
+svg{--paper:#f1eef7;--line:#684797;--card:#fff;--last:#e9def6;--outline:#c8bad9;--ink:#221936;--muted:#544867;--glow:#69ded3}
+text{font-family:system-ui,sans-serif;fill:var(--ink)}
+.head{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.detail{font-size:23px;font-weight:520;fill:var(--muted)}
+.step{font-size:25px;font-weight:720;fill:var(--line)}
+.card{fill:var(--card);stroke:var(--outline);stroke-width:1.5}
+.last{fill:var(--last);stroke:var(--line);stroke-opacity:.6;stroke-width:1.5}
+@media(prefers-color-scheme:dark){
+svg{--paper:#1d192b;--line:#d6bafd;--card:#2d263e;--last:#3b2f58;--outline:#62557c;--ink:#faf5ff;--muted:#dbd0eb}
+}
+</style>
+<defs>
+  <clipPath id="panel"><rect x="1" y="1" width="598" height="494" rx="26"/></clipPath>
+  <radialGradient id="wash" cx="1" cy="0" r="1">
+    <stop stop-color="var(--glow)" stop-opacity=".44"/>
+    <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1.2" fill="var(--line)" opacity=".18"/>
+  </pattern>
+</defs>
+<g clip-path="url(#panel)">
+  <path d="M0 0h600v496H0z" fill="var(--paper)"/>
+  <path d="M0 0h600v496H0z" fill="url(#wash)"/>
+  <path d="M382 0h218v496H382z" fill="url(#dots)"/>
+</g>
+<rect x="1" y="1" width="598" height="494" rx="26" fill="none" stroke="var(--outline)" stroke-width="2"/>
+<path d="M66 71v354m-6-310 6 8 6-8m-12 118 6 8 6-8m-12 118 6 8 6-8" fill="none" stroke="var(--line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect class="card" x="105" y="28" width="462" height="86" rx="14"/>
+<circle class="card" cx="66" cy="71" r="22"/>
+<text class="step" x="66" y="80" text-anchor="middle">1</text>
+<text class="head" x="126" y="63">Send a task</text>
+<text class="detail" x="126" y="96">Check the bike tyres on Thursday</text>
+<rect class="card" x="105" y="146" width="462" height="86" rx="14"/>
+<circle class="card" cx="66" cy="189" r="22"/>
+<text class="step" x="66" y="198" text-anchor="middle">2</text>
+<text class="head" x="126" y="181">Commit the capture</text>
+<text class="detail" x="126" y="214">Save one task and its receipt</text>
+<rect class="card" x="105" y="264" width="462" height="86" rx="14"/>
+<circle class="card" cx="66" cy="307" r="22"/>
+<text class="step" x="66" y="316" text-anchor="middle">3</text>
+<text class="head" x="126" y="299">Receive the same request</text>
+<text class="detail" x="126" y="332">Look up the previous outcome</text>
+<rect class="last" x="105" y="382" width="462" height="86" rx="14"/>
+<circle class="last" cx="66" cy="425" r="22"/>
+<text class="step" x="66" y="434" text-anchor="middle">4</text>
+<text class="head" x="126" y="417">Return the receipt</text>
+<text class="detail" x="126" y="450">The original task is still the only one</text>
+</svg>

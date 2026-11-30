@@ -1,139 +1,117 @@
 ---
 title: "Hermes, one tool at a time"
 date: 2026-11-29
-summary: "I wanted to ask for a file without opening another app."
-description: "How I connected Hermes Agent to file storage, designed the tool boundary, and verified what actually worked."
-tags: ["Hermes", "Self-Hosting", "APIs"]
+weight: 1
+summary: "How I run the gateway, adapters, and releases behind my Hermes integrations."
+description: "The infrastructure behind Hermes in my homelab, from Telegram and tool dispatch to durable state, Kubernetes and rollout verification."
+tags: ["Hermes", "Hermes Integrations", "Self-Hosting", "APIs"]
 author: "Sean"
 draft: false
 ---
 
-I wanted to be able to ask for a file from chat. Something like “what did I call that packing list?” It’s a quick question to type. Finding the answer means opening the storage app, remembering which folder I used, and trying a couple of filenames until one looks familiar.
+I wanted to be able to ask for a file from chat. Something like “what did I call that packing list?” It’s a quick question to type. Finding the answer means opening the storage app, remembering which folder I used, and trying filenames until one looks familiar.
 
 Surely I could spend more time wiring up an assistant to save myself a couple of taps.
 
-I started with storage because I could tell when it worked. The file has a name. Its contents can be read back. If I change it, I can check the result in the same file app I already use. That gave me a more useful starting point than asking a bot to “manage my stuff” and trying to work out later what that meant.
+The single file lookup grew into quite a few different kinds of work. I can explain the individual operations in their own posts. This one is about the infrastructure I ended up wanting behind all of them. I wanted the pieces to be small enough to test on their own, clear enough to blame when a request goes wrong, and possible to update without treating every working tool as part of my next experiment.
 
-## Which bit does what?
+## What happens after I hit Send?
 
-There are a few different pieces involved by the time the reply appears on my phone.
+I started with **Hermes Agent** and its messaging gateway. Telegram handles sending and displaying messages. The gateway turns the incoming update into a conversation turn. Hermes runs it, gives the model the appropriate tools, and handles the result. A storage or monitoring adapter can do its specific job without knowing what a Telegram update even looks like.
 
-| Piece | Job |
+Here’s the shape I think about while working on the system. The diagram shows application roles.
+
+{{< figure class="hermes-figure" src="infrastructure-flow.svg" width="600" height="490" align="center" alt="A message reaches the Hermes gateway, which sends an allowed request to a tool adapter. The adapter calls the source app and returns the outcome. Hermes keeps chat context while the app owns durable records." caption="Chat, tool execution and application state have different jobs. The same roles show up in the file, task, monitoring and memory integrations." >}}
+
+For a fictional file lookup, the gateway receives “find my packing list,” Hermes lets the model choose a filename search, and the adapter returns a match from storage. If the result is `packing-list.md`, that name can make its way back to chat. This is the small useful thing the infrastructure needs to support.
+
+{{< figure class="hermes-figure" src="request-to-result.svg" width="600" height="514" align="center" alt="Four steps in a fictional lookup. Chat asks for a packing list, Hermes chooses filename search, the tool finds packing-list.md, and Hermes replies with the filename." caption="A fictional request is a useful probe. It checks more than a greeting because it needs a real result from the tool." >}}
+
+A greeting helps me check that messaging works. A file result checks some extra parts of the system. I want to know whether the model got a tool, whether dispatch actually ran, and whether the source could give the adapter a meaningful response. As soon as I make one of those checks explicit, a lot of “Hermes is broken” turns into a specific question I can investigate.
+
+## Why put anything between Hermes and the app?
+
+I use **native Hermes tools** where that fits, and **Model Context Protocol (MCP)** where I want the agent to talk to a tool server with a defined interface. MCP standardizes how tools can be advertised and called. It still leaves me with the useful application work of deciding what an operation takes, what it returns, and what happens if it fails.
+
+I ended up keeping those application decisions in adapters. A file adapter knows about filenames and revisions. The task app knows what a due date means for an account. A monitoring read has to decide whether an old heartbeat is evidence of anything current. I don't want to implement those rules by telling the model to be very careful and hoping it remembers all the qualifiers.
+
+The adapter is also a place to keep the interface narrow. If the only question is whether a monitor is up, the operation can be a small read. It needs its configured source and a valid selection. It doesn't need the tool equivalent of opening the whole dashboard on the user's behalf. Likewise, a file lookup has a useful boundary at the workspace it can read. The assistant can choose among the searches it can perform. The storage path can enforce where those searches go.
+
+{{< figure class="hermes-figure" src="tool-boundary.svg" width="600" height="456" align="center" alt="Chat passes a request to Hermes, which calls a filename lookup. The lookup can reach the example workspace. A separate workspace sits outside the tool's scope." caption="A small operation should have a small reach. The file lookup shows one example of that boundary." >}}
+
+I find it useful to treat the returned data with the same discipline as the input. If I need a filename, the whole document would be extra information. If the tool couldn't get a result, an explicit failure is better than a politely phrased guess. Tool metadata and prompts make the conversation more useful. Application checks make the underlying behaviour repeatable.
+
+## Who owns the state?
+
+One early temptation was to put everything in the conversation. It already contains the user's request, the assistant's claim about what it did, and probably enough context to reconstruct part of the operation. It cannot tell me whether TodoChoo still has the task, whether Seafile accepted the final version, or whether the monitoring service took another measurement after the last reply.
+
+I think of three different things I might need to keep.
+
+| State | What I use it for |
 | --- | --- |
-| Telegram | Delivers the message and displays the reply. |
-| Hermes Agent | Runs the conversation and executes tool calls. |
-| The model | Interprets the request and writes the reply. |
-| Storage adapter | Checks the request and translates it into a storage operation. |
-| Seafile | Owns the file and returns the result. |
+| Conversation state | Continue a turn or follow up on the same request. |
+| A write receipt | Recover the outcome of a particular operation on retry. |
+| Application records | Read the current task, file, event or measurement. |
 
-**Telegram** provides the client apps and Bot API. The client apps are open source. Hermes already has a messaging gateway with a Telegram adapter, so I could use the chat I wanted without building a messaging client. The gateway handles the messaging side of the turn. The tool can deal with an ordinary search string without having to understand Telegram updates.
+A practical example is a timeout after a save. The conversation tells me I asked for the write. The app, or a verified receipt, can tell me whether it happened. If I only have the prompt after a restart, I still don't know whether doing the same thing again would create a duplicate. That distinction shows up in several of the integrations, even though each app keeps a different kind of record.
 
-**Hermes Agent** is the open-source agent from Nous Research. When the model wants a tool, it asks Hermes to call one with arguments. Hermes runs the call and passes its result back. There are two separate moments worth paying attention to here. There’s the call the model asks for, and then there’s the evidence the tool returns. A perfectly sensible call can still fail.
+Longer-lived services have a similar problem on reads. Hindsight needs durable source material if a recall is supposed to survive a service restore. Uptime Kuma history depends on the observations actually retained for the period. If half the observations are missing, it matters even when the current monitor is up. The infrastructure is doing its job when it helps the conversation report those limits.
 
-**Seafile** is the file-sync software I connected. It groups files into libraries and already has an interface I can use to look at them myself. The adapter handles the work of talking to storage. A file remains a file after the conversation ends, which is quite nice when the thing I want is just a Markdown document.
+## A dependency can fail while the bot is fine
 
-**Model Context Protocol (MCP)** is another part of the toolbox. Hermes can discover external tools over MCP, where a server describes each operation and the arguments it accepts. The Seafile integration I worked on uses a native Hermes plugin. I’d use the same approach to designing the inputs and results in either case. The application doing the work still has to decide what those inputs mean.
+The first Seafile rollout failed at the storage preflight. The candidate couldn't establish that it could reach the storage service from the environment where it would run. I reverted that attempt and repeated the preflight after fixing the connection. This was one of those problems I could have spent a long time “correcting” with changes to the model and made absolutely no progress.
 
-## Follow one lookup
+I like keeping that kind of failure attached to the dependency. A monitoring collector without a usable source cannot supply fresh history. A voice note without a working transcription provider has no transcript. Those should produce understandable results for the request that needed them. I still want an ordinary conversation or a healthy unrelated tool to be useful if it has everything it needs.
 
-Say I type “Find my packing list.” The assistant chooses a filename search for *packing list*. The tool returns a match, `packing-list.md`, and the assistant gives me the filename in chat.
+That doesn't happen merely because I have separate modules. I have to check it. I can make a disposable version of the dependency unavailable, see which tool fails, and exercise another route in the same run. This says something about the boundary between the integrations. It also tells me when my test only proved that a container started.
 
-{{< figure class="hermes-figure" src="request-to-result.svg" width="600" height="514" align="center" alt="Four steps in a fictional lookup. Chat asks for a packing list, Hermes chooses filename search, the tool finds packing-list.md, and Hermes replies with the filename." caption="A fictional lookup. The tool supplies the filename and Hermes turns it into a reply." >}}
+I ran into the other direction of this problem with image generation. The bot could talk and still be missing the tool it needed for the turn. The most informative first question there was whether it could select the tool at all. Generator troubleshooting came later. The more dependencies I add, the more I appreciate being able to name the first stage I know failed.
 
-Here’s a made-up call and result showing what I mean by a small interface. These are example fields for the article.
+## How I release the pieces
 
-```json {linenos=false}
-{
-  "tool": "find_filename",
-  "input": {
-    "query": "packing list"
-  },
-  "result": {
-    "status": "ok",
-    "matches": [
-      "packing-list.md"
-    ]
-  }
-}
-```
+I use **Kubernetes** and **Argo CD** to manage the running deployment. I care about having the source and the running artifacts linked. If I have a locally successful change, an image pushed to a registry, and a workload that is still running the previous release, those are three perfectly possible facts at the same time.
 
-I like that the search tool can handle the one part the model needs help with. The user can be imprecise about the filename, while the call itself has a specific input and a specific result. I don’t need to read the contents of every file with “packing” in its name just to answer what I called the list. With two matches, I’d show both names. If the question changes to “what’s on the list?”, that’s when reading the selected file makes sense.
+I check what the deployment description changes before attempting a rollout. This is particularly useful for the shared gateway. A tool can have its own package and still rely on the same process that hosts other tools. If changing that package requires replacing the common gateway, I need to check both the new operation and what that restart affects. I find keeping an eye on that distinction saves me from describing a release as independent just because its code moved into a different directory.
 
-There’s also a less glamorous question of how much work “search” can do. A file tree can get large. The adapter has limits on search and file reads, so one vague request has a bounded amount of work. In a search that stops early, I’d want the result to say that it stopped early. Otherwise, “nothing matched in the part I checked” turns into “that file doesn’t exist” somewhere between the tool and the chat bubble.
+For images, I use immutable digests when I need an exact comparison. After deployment I check which artifacts are running. There’s more to that than assuming the latest image is the one I built. A startup component can install the actual tool code into a gateway. If I’m checking the identity of the tool, I need the resolved source that is actually in use, as well as the name of the long-running process it landed in.
 
-## Where I’d draw the boundary
+Here’s the sequence I use to think about the release.
 
-Once Hermes can ask for a file, I have to decide what the tool is allowed to look through. Seafile libraries give this a concrete shape. The integration can work with a designated set of files, and the storage layer can enforce the boundary. A prompt is still useful for helping the model pick the right operation. I want the actual access decision to survive a confused model, too.
+1. Exercise the adapter against controlled results and failure cases.
+2. Join it to the real agent and message handling in a disposable environment.
+3. Review the rendered deployment and the artifact identities it selects.
+4. Check readiness and the first dependency that needs to work in that environment.
+5. Exercise a source-backed use case with an appropriate test input. Check what the application actually returns or saves.
 
-{{< figure class="hermes-figure" src="tool-boundary.svg" width="600" height="456" align="center" alt="Chat passes a request to Hermes, which calls a filename lookup. The lookup can reach the example workspace. A separate workspace sits outside the tool's scope." caption="In this schematic, the lookup can read one example workspace. The tool’s access determines where the search can go." >}}
+A fixture can use a scripted model and synthetic messages to make exact tool behaviour observable. A running test tells me about the actual path, even if I have less instrumentation for a particular turn. Those aren't interchangeable. One of the most useful habits from this project is recording the narrower conclusion each check supports. Otherwise it’s quite easy to go from “the model returned a good link” to “I verified web search ran in production,” with nothing in the middle to establish it.
 
-I think about that boundary in three parts. The first is **what the model can ask for**. A filename lookup has no use for a general file-management command. The second is **which files the operation can act on**. A name from chat has to resolve inside the workspace before the tool uses it. The third is **what comes back**. If I only need the name, returning the body of the document gives the conversation extra material it didn’t ask for.
+## Restarts are part of the test
 
-That leaves me with a few boring tests I can actually write. Give the tool a bad input and check that it stops before calling storage. Give it a real file outside the example workspace and check that the file stays outside the result. Set the storage service to fail and check that the reply says the lookup couldn’t finish. Those tell me more than watching a model politely decline an example question once.
+After a restart, I want the assistant to read its state from the place that actually owns it. In the storage rollout, I reread the same synthetic file through a new process and checked the version and contents. That gave me a stronger test than getting another good-looking reply from the process that did the write.
 
-## What does “found it” mean?
+A rollback also means different things depending on what changed. Reverting a gateway image can restore code and tool registration. It doesn't undo a task or event that the source already saved. For those features I want recovery to preserve the durable result and let the integration find it again. If a proposed change can't do that, I'd rather find out in the disposable fixture.
 
-There are at least three different outcomes for the original question.
+I still use Telegram because it’s the easy part to reach. The work behind it looks a lot like the rest of my homelab. A dependency has an identity. It can fail at a particular stage. A release needs a way to prove which code and which state are actually in use. I thought I was adding another chat feature. I ended up needing another way to be definite about what worked.
 
-| What happened | What I want in chat |
-| --- | --- |
-| The tool got a match | Give me the filename. |
-| The search finished with no match | Tell me where it checked. |
-| Storage was unavailable | Tell me the search couldn’t finish. |
+## The integration series
 
-An empty result makes me try a different search. An unavailable tool makes me check storage or try again later. A friendly “couldn’t find it!” would have me trying different spellings for a file the tool never got a chance to look for. Extremely helpful.
-
-The same distinction applies to the state of the conversation itself. Getting a reply proves that the messaging round trip worked. Finding the expected file proves more. If I’m trying to tell whether a new adapter is working, I need the second kind of evidence.
-
-## The moment it became a write
-
-A filename lookup is fairly forgiving. If I made the query too narrow, I can search again. “Add a rain jacket to the packing list” has a different failure mode, because I can be editing the file somewhere else at the same time.
-
-The update path I worked on checks the revision that was read. Suppose the assistant reads the example list and sees revision 7. While it is preparing the edit, I open the file and change it, so now it’s at revision 8. The edit prepared against revision 7 should come back as a conflict. At that point I want it to re-read the file and see what changed before deciding what to do with my original request. The revision check is in the update path. The model doesn’t have to remember to be careful for it to run.
-
-A timeout after an upload is a slightly different headache. The storage service might have accepted the write even though the adapter never got its reply. In the adapter tests, I exercise that case by checking the resulting file without immediately replaying the upload. Depending on what can be verified, the honest answer may be that the adapter couldn’t confirm the outcome. That’s annoying, but it’s a useful kind of annoying. I still know to go and check the file before trying again.
-
-## How I checked the integration
-
-I wanted checks at three different points, because each catches a different kind of problem.
-
-1. **The adapter.** The tests cover normal lookup and writes, invalid inputs, size limits, a stale revision, and a lost reply after a write. These let me reproduce the awkward storage cases without trying to make them happen by typing into chat.
-2. **The disposable setup.** I exercised the native tool path against isolated services with synthetic data. That checks whether Hermes can find and call the tool and whether the adapter can talk to storage.
-3. **The running integration.** I exercised the chat path with a synthetic file and read it again after a restart. That extra read was the part I cared about. A nice-looking “saved” bubble on its own would have been a pretty easy test to pass.
-
-The first rollout attempt stopped at the storage preflight. The check ran, but it couldn’t reach storage from where the candidate would run. I reverted that attempt, fixed the connection, and reran the check before trying the chat workflow. This was one of those bugs where I could have spent a lot of time changing the tool description and made absolutely no progress. The request hadn’t even reached the point where the model’s choice mattered.
-
-That’s also why I keep the restart check separate from the initial chat test. The first write tells me whether the operation can succeed once. A fresh read after the process comes back tells me whether the data lived somewhere I can still reach. If I’m making a tool that says it saved a file, I’d quite like the file to survive the tool.
-
-## What else fits this pattern?
-
-The part I’d copy to another app is the way of picking an operation. The useful response and the failure cases depend on the app.
-
-- **Homebox** keeps an inventory. “Where did I put the spare filter?” needs a record with an item name and location. If the location was never entered, there’s still an item match. That deserves its own response.
-- **Immich** handles photos and videos. For “find the photos I took at the botanical garden,” I’d want a few matches I can open in Immich. The photo app is still where I’d inspect or organize them.
-- **Home Assistant** brings devices and automations together. Listing a persistent notification is an example of checking state. Turning that notification into a task is a separate operation, and I’d want a stable way to recognize the original notification if it shows up again.
-- **Actual Budget** exposes budget data through an API. A fictional month-to-month report would need the category and periods it used, along with the totals. A missing month needs to look different from a month with zero spending.
-- **TodoChoo** is the task app I wrote about here. “What’s due next week?” needs a date range that agrees with the app’s calendar. “Add this for Friday” needs confirmation that the task was saved. The same sentence-shaped interface hides two very different jobs.
-
-This is where I think the open-source part matters to me. I can see what these projects already consider a library, a notification, or a date range before trying to wrap it in a chat command. It’s easy to invent another version of those concepts by accident. I already have plenty of apps with dates in them. I really don’t want an extra Tuesday.
-
-## What I took away
-
-I thought the fun part would be figuring out what I could ask an assistant to do. I ended up spending more time on three much smaller questions. What does the tool need to know? What can I check after it calls the app? What should the reply say if the app doesn’t answer?
-
-The next time I add an integration, I’ll start with one of those questions that already sends me into another app. For this one, if I can get the filename and tell whether the search actually happened, I can get back to packing.
+- [Seafile file lookup and safe saves](/posts/hermes-seafile/)
+- [TodoChoo task capture and local dates](/posts/hermes-todochoo/)
+- [Homebox inventory lookup and drafts](/posts/hermes-homebox/)
+- [Home Assistant sensor readings and freshness](/posts/hermes-home-assistant/)
+- [Uptime Kuma status and outage history](/posts/hermes-uptime-kuma/)
+- [Hindsight memory and ranked recall](/posts/hermes-hindsight/)
+- [Google Calendar event previews and confirmation](/posts/hermes-google-calendar/)
+- [Telegram voice input and transcription](/posts/hermes-telegram-voice/)
+- [Web search and source verification](/posts/hermes-web-search/)
+- [Image generation and Telegram delivery](/posts/hermes-image-generation/)
 
 ## Software and docs
 
-- [Hermes Agent source code](https://github.com/NousResearch/hermes-agent)
+- [Hermes Agent source](https://github.com/NousResearch/hermes-agent)
 - [Hermes messaging gateway](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/)
 - [Hermes MCP integration](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp)
-- [Model Context Protocol tool specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
-- [Telegram client source code](https://telegram.org/apps)
+- [MCP tool specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - [Telegram Bot API](https://core.telegram.org/bots/api)
-- [Seafile source code](https://github.com/haiwen/seafile)
-- [Homebox](https://github.com/sysadminsmedia/homebox)
-- [Immich search](https://docs.immich.app/features/searching/)
-- [Home Assistant persistent notifications](https://www.home-assistant.io/integrations/persistent_notification/)
-- [Actual Budget API](https://actualbudget.org/docs/api/)
-- [TodoChoo build notes](/posts/todochoo/)
+- [Kubernetes image documentation](https://kubernetes.io/docs/concepts/containers/images/)
+- [Argo CD documentation](https://argo-cd.readthedocs.io/en/stable/)
