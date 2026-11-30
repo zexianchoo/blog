@@ -2,7 +2,7 @@
 title: "Hermes, one tool at a time"
 date: 2026-11-29
 summary: "I wanted to ask for a file without opening another app."
-description: "How Hermes Agent, Telegram, Seafile, and MCP fit together when a chat message needs to do something."
+description: "How I connected Hermes Agent to file storage, designed the tool boundary, and verified what actually worked."
 tags: ["Hermes", "Self-Hosting", "APIs"]
 author: "Sean"
 draft: false
@@ -12,65 +12,116 @@ I wanted to be able to ask for a file from chat. Something like “what did I ca
 
 Surely I could spend more time wiring up an assistant to save myself a couple of taps.
 
-## The software behind the chat
+I started with storage because I could tell when it worked. The file has a name. Its contents can be read back. If I change it, I can check the result in the same file app I already use. That gave me a more useful starting point than asking a bot to “manage my stuff” and trying to work out later what that meant.
 
-**Hermes Agent** is the open-source agent from Nous Research that I started with. The model interprets the question and can ask to call a tool. Hermes runs that call and gives the result back to the model so it can put together the reply. The nice part, for me, is that writing an integration can start with a regular function and a description of when to use it. I already have plenty of experience making regular functions slightly too complicated.
+## Which bit does what?
 
-**Telegram** is where the message shows up. Its client apps are open source, and bots talk to Telegram through its Bot API. Hermes already provides the messaging gateway that receives the update, routes it to the right conversation, and delivers the reply. I wanted the convenience of asking in chat, so having that part already built gave me more time to spend on what happens after I hit Send.
+There are a few different pieces involved by the time the reply appears on my phone.
 
-**Seafile** is the file-sync software I worked on connecting. It organizes files into libraries, which makes for a useful starting point when thinking about what an integration needs access to. I like that the result is still an ordinary file I can open myself. If I’m already at my computer, the normal file interface is still there.
+| Piece | Job |
+| --- | --- |
+| Telegram | Delivers the message and displays the reply. |
+| Hermes Agent | Runs the conversation and executes tool calls. |
+| The model | Interprets the request and writes the reply. |
+| Storage adapter | Checks the request and translates it into a storage operation. |
+| Seafile | Owns the file and returns the result. |
 
-**Model Context Protocol (MCP)** is an open standard Hermes can use to connect to external tools. An MCP server can describe a tool by name and tell the client what arguments it takes. A search tool might take a string and return filenames. The useful thing here is that the model can work from the tool’s description and schema, and the code behind the call can still deal in predictable inputs and outputs. The file example below illustrates that shape.
+**Telegram** provides the client apps and Bot API. The client apps are open source. Hermes already has a messaging gateway with a Telegram adapter, so I could use the chat I wanted without building a messaging client. The gateway handles the messaging side of the turn. The tool can deal with an ordinary search string without having to understand Telegram updates.
+
+**Hermes Agent** is the open-source agent from Nous Research. When the model wants a tool, it asks Hermes to call one with arguments. Hermes runs the call and passes its result back. There are two separate moments worth paying attention to here. There’s the call the model asks for, and then there’s the evidence the tool returns. A perfectly sensible call can still fail.
+
+**Seafile** is the file-sync software I connected. It groups files into libraries and already has an interface I can use to look at them myself. The adapter handles the work of talking to storage. A file remains a file after the conversation ends, which is quite nice when the thing I want is just a Markdown document.
+
+**Model Context Protocol (MCP)** is another part of the toolbox. Hermes can discover external tools over MCP, where a server describes each operation and the arguments it accepts. The Seafile integration I worked on uses a native Hermes plugin. I’d use the same approach to designing the inputs and results in either case. The application doing the work still has to decide what those inputs mean.
 
 ## Follow one lookup
 
-Say I type “Find my packing list.” The assistant has to turn that sentence into something the storage tool can actually use. In this example, it chooses a filename search for *packing list*. The tool returns a match, `packing-list.md`, and the assistant gives me the filename in chat.
+Say I type “Find my packing list.” The assistant chooses a filename search for *packing list*. The tool returns a match, `packing-list.md`, and the assistant gives me the filename in chat.
 
 {{< figure class="hermes-figure" src="request-to-result.svg" width="600" height="514" align="center" alt="Four steps in a fictional lookup. Chat asks for a packing list, Hermes chooses filename search, the tool finds packing-list.md, and Hermes replies with the filename." caption="A fictional lookup. The tool supplies the filename and Hermes turns it into a reply." >}}
 
-There are a couple of small decisions tucked into that one sentence. “Find” could mean give me the name, open the file, or tell me what’s inside. If the only question is what I called it, the useful tool result is just the filename. With two matches, I’d rather see both names and pick. I can usually tell which one I want as soon as I see the options.
+Here’s a made-up call and result showing what I mean by a small interface. These are example fields for the article.
 
-This is also why I find the plain chat interface appealing. I can be a little imprecise about the filename and still ask a useful question. The tool can have a perfectly ordinary input and output. Somewhere in the middle, the model has to figure out that “what did I call that thing?” is a search.
+```json {linenos=false}
+{
+  "tool": "find_filename",
+  "input": {
+    "query": "packing list"
+  },
+  "result": {
+    "status": "ok",
+    "matches": [
+      "packing-list.md"
+    ]
+  }
+}
+```
+
+I like that the search tool can handle the one part the model needs help with. The user can be imprecise about the filename, while the call itself has a specific input and a specific result. I don’t need to read the contents of every file with “packing” in its name just to answer what I called the list. With two matches, I’d show both names. If the question changes to “what’s on the list?”, that’s when reading the selected file makes sense.
+
+There’s also a less glamorous question of how much work “search” can do. A file tree can get large. The adapter has limits on search and file reads, so one vague request has a bounded amount of work. In a search that stops early, I’d want the result to say that it stopped early. Otherwise, “nothing matched in the part I checked” turns into “that file doesn’t exist” somewhere between the tool and the chat bubble.
 
 ## Where I’d draw the boundary
 
-Once Hermes can ask for a file, I have to decide what the tool is allowed to look through. That decision belongs at the tool and storage layers. I can tell the model what a workspace is for, and I can give the integration access to a specific workspace. The storage service can enforce the second part even if the model gets confused about the first.
+Once Hermes can ask for a file, I have to decide what the tool is allowed to look through. Seafile libraries give this a concrete shape. The integration can work with a designated set of files, and the storage layer can enforce the boundary. A prompt is still useful for helping the model pick the right operation. I want the actual access decision to survive a confused model, too.
 
 {{< figure class="hermes-figure" src="tool-boundary.svg" width="600" height="456" align="center" alt="Chat passes a request to Hermes, which calls a filename lookup. The lookup can reach the example workspace. A separate workspace sits outside the tool's scope." caption="In this schematic, the lookup can read one example workspace. The tool’s access determines where the search can go." >}}
 
-I think the most useful question when adding a tool is what the smallest version of the operation would look like. For this example, I’d start with “search filenames in one workspace.” That’s easy to describe, easy to test, and already enough to answer the original question.
+I think about that boundary in three parts. The first is **what the model can ask for**. A filename lookup has no use for a general file-management command. The second is **which files the operation can act on**. A name from chat has to resolve inside the workspace before the tool uses it. The third is **what comes back**. If I only need the name, returning the body of the document gives the conversation extra material it didn’t ask for.
 
-The tradeoff is that I have to add another capability when I genuinely need one. Listing a filename and editing that file look like equally harmless sentences in a chat box. In storage, one reads information and the other changes it. I want to make that second decision separately, with a clear idea of what confirmation would count as success.
+That leaves me with a few boring tests I can actually write. Give the tool a bad input and check that it stops before calling storage. Give it a real file outside the example workspace and check that the file stays outside the result. Set the storage service to fail and check that the reply says the lookup couldn’t finish. Those tell me more than watching a model politely decline an example question once.
 
 ## What does “found it” mean?
 
-The first branch is easy. The search ran and returned a match. What should the reply say when the search comes back empty? What if the tool couldn’t reach storage in the first place?
+There are at least three different outcomes for the original question.
 
-I’d handle those as three separate outcomes.
+| What happened | What I want in chat |
+| --- | --- |
+| The tool got a match | Give me the filename. |
+| The search finished with no match | Tell me where it checked. |
+| Storage was unavailable | Tell me the search couldn’t finish. |
 
-- **Match.** Give me the filename the tool returned.
-- **No match.** Tell me that the search ran and came up empty in the workspace it checked.
-- **Unavailable.** Tell me the search couldn’t be completed so I know the question is still open.
+An empty result makes me try a different search. An unavailable tool makes me check storage or try again later. A friendly “couldn’t find it!” would have me trying different spellings for a file the tool never got a chance to look for. Extremely helpful.
 
-The last two can feel pretty similar when all I see is a chat reply. They send me in completely different directions. An empty result makes me try a different search. An unavailable tool makes me check storage or try again later. A friendly “couldn’t find it!” would have me trying different spellings for a file the tool never got a chance to look for. Extremely helpful.
+The same distinction applies to the state of the conversation itself. Getting a reply proves that the messaging round trip worked. Finding the expected file proves more. If I’m trying to tell whether a new adapter is working, I need the second kind of evidence.
+
+## The moment it became a write
+
+A filename lookup is fairly forgiving. If I made the query too narrow, I can search again. “Add a rain jacket to the packing list” has a different failure mode, because I can be editing the file somewhere else at the same time.
+
+The update path I worked on checks the revision that was read. Suppose the assistant reads the example list and sees revision 7. While it is preparing the edit, I open the file and change it, so now it’s at revision 8. The edit prepared against revision 7 should come back as a conflict. At that point I want it to re-read the file and see what changed before deciding what to do with my original request. The revision check is in the update path. The model doesn’t have to remember to be careful for it to run.
+
+A timeout after an upload is a slightly different headache. The storage service might have accepted the write even though the adapter never got its reply. In the adapter tests, I exercise that case by checking the resulting file without immediately replaying the upload. Depending on what can be verified, the honest answer may be that the adapter couldn’t confirm the outcome. That’s annoying, but it’s a useful kind of annoying. I still know to go and check the file before trying again.
+
+## How I checked the integration
+
+I wanted checks at three different points, because each catches a different kind of problem.
+
+1. **The adapter.** The tests cover normal lookup and writes, invalid inputs, size limits, a stale revision, and a lost reply after a write. These let me reproduce the awkward storage cases without trying to make them happen by typing into chat.
+2. **The disposable setup.** I exercised the native tool path against isolated services with synthetic data. That checks whether Hermes can find and call the tool and whether the adapter can talk to storage.
+3. **The running integration.** I exercised the chat path with a synthetic file and read it again after a restart. That extra read was the part I cared about. A nice-looking “saved” bubble on its own would have been a pretty easy test to pass.
+
+The first rollout attempt stopped at the storage preflight. The check ran, but it couldn’t reach storage from where the candidate would run. I reverted that attempt, fixed the connection, and reran the check before trying the chat workflow. This was one of those bugs where I could have spent a lot of time changing the tool description and made absolutely no progress. The request hadn’t even reached the point where the model’s choice mattered.
+
+That’s also why I keep the restart check separate from the initial chat test. The first write tells me whether the operation can succeed once. A fresh read after the process comes back tells me whether the data lived somewhere I can still reach. If I’m making a tool that says it saved a file, I’d quite like the file to survive the tool.
 
 ## What else fits this pattern?
 
-A lot of self-hosted software already has a good interface for the thing it owns. I’m interested in the small operations that are handy to ask for from somewhere else. Here are a few examples of what I mean.
+The part I’d copy to another app is the way of picking an operation. The useful response and the failure cases depend on the app.
 
-- **Homebox** keeps an inventory. “Where did I put the spare filter?” could be a lookup that returns an item and its recorded location.
-- **Immich** handles photos and videos. “Find the photos I took at the botanical garden” could return a short set of matches I can open in the photo app.
-- **Home Assistant** pulls devices and automations together. Checking for an active notification is a small, concrete operation with a result the assistant can report.
-- **Actual Budget** has an API for budget data. A question about how a fictional category changed month to month could start with a read and end with a calculation I can check.
-- **TodoChoo**, the task app I wrote about on this blog, offers another example. A task list answers “what’s due?” A task creation call has to tell me whether the task actually made it into the app.
+- **Homebox** keeps an inventory. “Where did I put the spare filter?” needs a record with an item name and location. If the location was never entered, there’s still an item match. That deserves its own response.
+- **Immich** handles photos and videos. For “find the photos I took at the botanical garden,” I’d want a few matches I can open in Immich. The photo app is still where I’d inspect or organize them.
+- **Home Assistant** brings devices and automations together. Listing a persistent notification is an example of checking state. Turning that notification into a task is a separate operation, and I’d want a stable way to recognize the original notification if it shows up again.
+- **Actual Budget** exposes budget data through an API. A fictional month-to-month report would need the category and periods it used, along with the totals. A missing month needs to look different from a month with zero spending.
+- **TodoChoo** is the task app I wrote about here. “What’s due next week?” needs a date range that agrees with the app’s calendar. “Add this for Friday” needs confirmation that the task was saved. The same sentence-shaped interface hides two very different jobs.
 
-The interesting bit varies by app. With photos, I want to see what matched. With a number, I want to know what went into it. With a task I asked to create, I want the app to confirm the write. “Call tool, then reply” is the same shape each time, but the evidence I need back is different.
+This is where I think the open-source part matters to me. I can see what these projects already consider a library, a notification, or a date range before trying to wrap it in a chat command. It’s easy to invent another version of those concepts by accident. I already have plenty of apps with dates in them. I really don’t want an extra Tuesday.
 
 ## What I took away
 
-I started with a question about finding a file and ended up thinking mostly about inputs, permissions and error states. Which, honestly, is a very familiar place to end up.
+I thought the fun part would be figuring out what I could ask an assistant to do. I ended up spending more time on three much smaller questions. What does the tool need to know? What can I check after it calls the app? What should the reply say if the app doesn’t answer?
 
-The part I’d keep for the next integration is to pick one question first. Then I can work out what call would answer it, what the call needs access to, and what it should say when it can’t answer. For this one, I just want the filename so I can get back to packing.
+The next time I add an integration, I’ll start with one of those questions that already sends me into another app. For this one, if I can get the filename and tell whether the search actually happened, I can get back to packing.
 
 ## Software and docs
 
