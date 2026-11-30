@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="490" viewBox="0 0 600 490" role="img" aria-labelledby="title description">
+<title id="title">The roles behind a Hermes tool call</title>
+<desc id="description">The messaging gateway supplies the conversation turn. The assistant calls an adapter, which talks to the application responsible for durable records. The gateway keeps separate conversation state.</desc>
+<style>
+svg{--paper:#f1eef7;--card:#fff;--line:#614292;--outline:#bfaed4;--ink:#221936;--muted:#514363;--state:#ede4f7;--record:#ddefe6;--record-line:#2a7755}
+text{font-family:system-ui,sans-serif;fill:var(--ink)}
+.head{font-size:32px;font-weight:700;letter-spacing:-.5px}
+.detail{font-size:22px;font-weight:550;fill:var(--muted)}
+.card,.state,.record{stroke:var(--outline);stroke-width:1.7}
+.card{fill:var(--card)}
+.state{fill:var(--state);stroke:var(--line)}
+.record{fill:var(--record);stroke:var(--record-line)}
+.arrow,.side{fill:none;stroke:var(--line);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.side{stroke-dasharray:4 5}
+@media(prefers-color-scheme:dark){
+svg{--paper:#1d192b;--card:#2d263e;--line:#d6bafd;--outline:#62557c;--ink:#faf5ff;--muted:#dbd0eb;--state:#3b2f58;--record:#23493b;--record-line:#84d4ac}
+}
+</style>
+<defs>
+  <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M0 20V0h20" fill="none" stroke="var(--line)" opacity=".13"/>
+  </pattern>
+  <clipPath id="panel"><rect x="1" y="1" width="598" height="488" rx="26"/></clipPath>
+</defs>
+<g clip-path="url(#panel)">
+  <rect width="600" height="490" fill="var(--paper)"/>
+  <path d="M0 292h600v198H0z" fill="url(#grid)"/>
+</g>
+<rect x="1" y="1" width="598" height="488" rx="26" fill="none" stroke="var(--outline)" stroke-width="2"/>
+<rect class="card" x="30" y="30" width="258" height="87" rx="16"/>
+<rect class="card" x="330" y="30" width="240" height="87" rx="16"/>
+<rect class="card" x="330" y="151" width="240" height="86" rx="16"/>
+<rect class="record" x="330" y="276" width="240" height="87" rx="16"/>
+<rect class="state" x="30" y="276" width="258" height="87" rx="16"/>
+<path class="arrow" d="M292 74h32m-7-7 7 7-7 7M450 122v24m-7-7 7 7 7-7M450 242v28m-7-7 7 7 7-7"/>
+<path class="side" d="M358 120v18H157v131"/>
+<text class="head" x="49" y="69">Telegram</text>
+<text class="detail" x="49" y="100">Message and reply</text>
+<text class="head" x="349" y="69">Hermes</text>
+<text class="detail" x="349" y="100">Agent and gateway</text>
+<text class="head" x="349" y="191">Tool adapter</text>
+<text class="detail" x="349" y="221">One bounded job</text>
+<text class="head" x="349" y="316">Source app</text>
+<text class="detail" x="349" y="346">Durable records</text>
+<text class="head" x="49" y="316">Chat state</text>
+<text class="detail" x="49" y="346">Current conversation</text>
+<text class="detail" x="49" y="411">The app returns what happened.</text>
+<text class="detail" x="49" y="444">Hermes turns the result into a reply.</text>
+</svg>
