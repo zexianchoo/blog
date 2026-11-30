@@ -21,7 +21,7 @@ ShowWordCount: true
 UseHugoToc: true
 cover:
   image: "app-icon.webp"
-  alt: "TodoChoo app icon"
+  alt: "TodoChoo Task Tray app icon"
   hiddenInSingle: true
 ---
 
@@ -117,7 +117,7 @@ This was one of those features where the first 80% took a few hours and the last
 
 Of course, I also wanted Codex to create tasks.
 
-TodoChoo has a small MCP endpoint which currently exposes a deliberately narrow tool surface for creating and listing tasks.
+TodoChoo started with a small MCP endpoint and two operations, creating and listing tasks.
 
 I made separate MCP credentials instead of reusing the normal web session token. The connection wizard shows the secret once, the backend only stores its hash, and the user can revoke it without logging out their browser or phone.
 
@@ -200,6 +200,16 @@ These are unfortunately all different things.
 TodoChoo made me much more careful about saying what was actually tested. Simulator success is not TestFlight. CI is not production. Production being up does not mean a customer outcome exists.
 
 Very annoying, but probably good for me.
+
+# A few months later
+
+Apparently the todo app still wanted more doors.
+
+First I added an optional daily task brief to the Telegram bot. That makes Telegram useful in both directions. I can send the app something I need to remember, then have it bring the day’s tasks back to me. I also moved initial data loading for the signed-in web routes onto the server so the first render has something to show.
+
+Then I hooked up Hermes. The pairing lives in Account settings and has its own disconnect control. I also added date-range lookup, because “what’s due next week?” is a fairly normal question and surprisingly awkward if all the tool knows how to do is list today. TodoChoo interprets the range using the account’s local dates. I’d much rather have one place decide where Tuesday starts than get a slightly different Tuesday in every client.
+
+On the iPhone side, I’ve been trying a new icon called **Task Tray**, along with matching artwork on the sign-in screen. I wanted something that looked like a place to drop a task. The task-list demo above is still from the original build.
 
 # The actual todo-app test
 

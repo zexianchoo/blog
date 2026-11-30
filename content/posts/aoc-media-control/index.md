@@ -21,7 +21,7 @@ ShowWordCount: true
 UseHugoToc: true
 cover:
   image: "app-icon.png"
-  alt: "AOC Media Control app icon"
+  alt: "AOC Media Control icon with a coral play button on a handheld remote"
   hiddenInSingle: true
 ---
 
@@ -142,13 +142,13 @@ This was also my first time making a very hardware-specific iPhone dashboard. Mo
 
 I now prefer showing the last confirmed state and making transitions visible. It is slightly less magical, but at least it is not fake.
 
-{{< figure src="aoc-control-ui.webp" width="390" align="center" alt="AOC Display iPhone remote showing device health, media modes, and playback controls" caption="The native remote makes the appliance state visible instead of pretending that tapping a mode guarantees the display changed." >}}
+{{< figure src="aoc-control-ui.webp" width="390" align="center" alt="Original AOC Display iPhone remote showing device health, media modes, and playback controls" caption="The original native remote showed the result of a mode change once the display confirmed it." >}}
 
 ## Designing a remote, not a launcher
 
 The first version of this interface could have been four large buttons. That would have looked clean and been almost useless whenever the physical system disagreed.
 
-The screen now starts with the facts I need before touching anything: whether the Pi is online, which mode it has confirmed, and the most recent hardware readback. Mode changes show a blocking transition instead of immediately recoloring a tile. The display itself shows a local loading screen while one compositor releases DRM and the next one takes ownership, so both sides acknowledge that switching takes time.
+The screen now starts with the facts I need before touching anything: whether the Pi is online, which mode it has confirmed, and the most recent hardware readback. Mode changes show a blocking transition instead of immediately recoloring a tile. In the original build, the display showed a local loading screen while the next source took over. Both sides had to acknowledge that switching takes time.
 
 I also had to stop calling every slider “brightness.” There are two separate controls:
 
@@ -171,6 +171,14 @@ There are actually quite a few separate things to release:
 I have made the mistake before of seeing a green build and mentally deciding the entire product is deployed. It is not. A built iOS app does not mean TestFlight is installed, and a published Pi image does not mean the physical Pi is running it.
 
 The tagged images are immutable because overwriting a release tag would make rollback mostly imaginary.
+
+# A few months later
+
+The thing I spent the most time on after writing this was the moment the screen goes black. It might be changing modes, or AirPlay might have discovered the receiver and then stopped showing frames. On the couch, these look exactly the same. The second one gets a lot less funny after you’ve tried the same video twice.
+
+The first change was to keep the Wayland compositor running across source changes, so switching from the photo frame to AirPlay doesn’t have to restart the whole display session. I also worked on pairing and playback as separate jobs. The receiver keeps a stable pairing identity, and the UxPlay video path can detect a stream that stops presenting frames and attempt recovery. Being able to select the receiver from my phone is where the test starts.
+
+The newer iPhone design has a **Remote** tab for the source, sound output and playback, and a **Display** tab for the hardware backlight and software lighting. Spotify gets a proper now-playing view, which is helpful when I’m trying to work out whether the display is playing something or merely waiting. I gave this version an icon that looks like a little handheld remote. The demo at the top shows the first interface.
 
 # The hardware gets the final vote
 
