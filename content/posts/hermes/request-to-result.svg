@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="514" viewBox="0 0 600 514" role="img" aria-labelledby="title description">
+  <title id="title">From chat to filename</title>
+  <desc id="description">A fictional chat request moves through Hermes to a filename search and back to the chat as a reply.</desc>
+  <style>
+    svg { --paper: #f5f2fc; --wash: #e6e1fa; --grid: #55478e; --ink: #211a3b; --muted: #5a5077;
+          --violet: #563ba1; --violet-tint: #e9e0fc; --reply: #22203c; --reply-text: #f9f5ff;
+          --result: #1f674f; --result-tint: #dff3e9; --bubble: #fff; --border: #c9bcdf; }
+    text { font-family: system-ui, sans-serif; fill: var(--ink); }
+    .label { font-size: 27px; font-weight: 700; fill: var(--muted); }
+    .message { font-size: 34px; font-weight: 650; letter-spacing: -.8px; }
+    .reply { fill: var(--reply-text); }
+    .mono { font-family: ui-monospace, monospace; font-size: 28px; }
+    @media (prefers-color-scheme: dark) {
+      svg { --paper: #211d32; --wash: #322654; --grid: #c5aaff; --ink: #faf5ff; --muted: #c4b7db;
+            --violet: #c9b0ff; --violet-tint: #3a2c61; --reply: #ddd0fb; --reply-text: #271d3f;
+            --result: #acebd0; --result-tint: #23483e; --bubble: #302943; --border: #635382; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="wash" x2="1" y2="1">
+      <stop stop-color="var(--paper)"/>
+      <stop offset="1" stop-color="var(--wash)"/>
+    </linearGradient>
+    <clipPath id="panel"><rect x="1" y="1" width="598" height="512" rx="26"/></clipPath>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="var(--grid)" opacity=".2"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="598" height="512" rx="26" fill="url(#wash)" stroke="var(--border)" stroke-width="2"/>
+  <g clip-path="url(#panel)">
+    <path d="M409 0h191v514H409z" fill="url(#dots)"/>
+    <path d="M642 25C516 54 560 167 466 213S405 373 607 389M654 45C548 78 583 177 489 227S432 340 620 368"
+          fill="none" stroke="var(--grid)" stroke-opacity=".16" stroke-width="1.5"/>
+  </g>
+
+  <path d="M68 100v315" fill="none" stroke="var(--violet)" stroke-opacity=".58" stroke-width="2"/>
+  <path d="m62 174 6 7 6-7m-12 85 6 7 6-7m-12 81 6 7 6-7" fill="none"
+        stroke="var(--violet)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path d="M143 39h379a18 18 0 0 1 18 18v58a18 18 0 0 1-18 18H143a18 18 0 0 1-18-18v-8l-14-10 14-10V57a18 18 0 0 1 18-18Z"
+        fill="var(--bubble)" stroke="var(--border)" stroke-width="1.5"/>
+  <circle cx="68" cy="96" r="24" fill="var(--violet-tint)" stroke="var(--border)"/>
+  <path d="M58 88h20v13H67l-5 4v-4h-4z" fill="none" stroke="var(--violet)" stroke-width="2.4" stroke-linejoin="round"/>
+  <text class="label" x="148" y="75">Message in</text>
+  <text class="message" x="148" y="113">Find my packing list.</text>
+
+  <circle cx="68" cy="221" r="24" fill="var(--violet-tint)" stroke="var(--border)"/>
+  <path d="m68 208 4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="none" stroke="var(--violet)" stroke-width="2.3" stroke-linejoin="round"/>
+  <text class="label" x="114" y="216">Hermes chooses a tool</text>
+  <text x="114" y="250" font-size="29" font-weight="560">Search by filename</text>
+
+  <circle cx="68" cy="304" r="24" fill="var(--result-tint)" stroke="var(--result)" stroke-opacity=".32"/>
+  <path d="M61 293h9l6 6v15H61zM70 293v6h6" fill="none" stroke="var(--result)" stroke-width="2.2" stroke-linejoin="round"/>
+  <text class="label" x="114" y="300">Tool returns a match</text>
+  <rect x="113" y="314" width="271" height="42" rx="9" fill="var(--result-tint)"/>
+  <text class="mono" x="125" y="344" style="fill: var(--result)">packing-list.md</text>
+
+  <circle cx="68" cy="424" r="24" fill="var(--violet)" />
+  <path d="m59 425 6 6 13-15" fill="none" stroke="var(--paper)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M127 388h415a18 18 0 0 1 18 18v53a18 18 0 0 1-18 18H127a18 18 0 0 1-18-18v-25l-13-10 13-10v-8a18 18 0 0 1 18-18Z"
+        fill="var(--reply)"/>
+  <text class="label reply" x="134" y="424">Reply in chat</text>
+  <text class="message reply" x="134" y="461">I found packing-list.md.</text>
+</svg>
