@@ -34,7 +34,7 @@ Picking a space on a calendar and creating an event are different operations. Th
 
 I designed the create flow around a preview. It shows the title and time the integration intends to save. I get to see those values before the application can make the change. If I ask for a different title or choose a different slot, that means preparing a new proposal. I don’t want the words “yes, that looks right” to refer to an event the assistant silently rebuilt after showing me something else.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="402" align="center" alt="Check availability again after confirmation. Only a free slot can be booked." caption="An available slot, an accepted proposal, and a saved event each have their own evidence." >}}
+{{< figure class="hermes-figure" src="integration-flow-a6ff8271.svg" width="640" height="402" align="center" alt="Check availability again after confirmation. Only a free slot can be booked." caption="An available slot, an accepted proposal, and a saved event each have their own evidence." >}}
 
 This is particularly useful when the title comes from another application. The fixture used a TodoChoo task as a title candidate. If the query returns multiple tasks, I want the assistant to ask which one I mean. I’d be fairly surprised to see a calendar entry called *check the workshop posters* when I wanted to check the bicycle brakes. A selected task supplies a title. It does not have to become a complicated cross-app object before I can use it.
 

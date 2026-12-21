@@ -58,7 +58,7 @@ An add is where a lot of integrations get messy. The bot can receive a duplicate
 
 The integration uses a stable identity for a capture and stores the result with the task rather than treating every attempt as a brand-new add. The joined tests check an exact replay and a recovery request. The useful condition is one saved task and a response that refers back to the same outcome.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="334" align="center" alt="A repeated capture ID retrieves the same receipt. No second task is created." caption="A repeated delivery can recover the first result without creating another task." >}}
+{{< figure class="hermes-figure" src="integration-flow-d25f7052.svg" width="640" height="334" align="center" alt="A repeated capture ID retrieves the same receipt. No second task is created." caption="A repeated delivery can recover the first result without creating another task." >}}
 
 Here’s the distinction I like. If I send two intentionally separate messages asking for the same task, those can be two separate requests. If the same message is delivered twice, I want one result. Deduplicating by the task title would make it impossible to express the first case, and deduplicating only in process memory would lose the second case as soon as that process restarts.
 

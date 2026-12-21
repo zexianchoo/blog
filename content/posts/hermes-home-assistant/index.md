@@ -39,7 +39,7 @@ Here’s the small example I used when thinking through the display.
 
 There are several clocks that sound plausible. The time I asked the question records my request. The time the integration retrieved the state records the read. The time attached to the actual sensor state is the relevant one for freshness. A state fetch that happened now can still retrieve an ancient measurement.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="327" align="center" alt="Reading a cached value today does not change the time it was measured." caption="Fetching a cached state now can still turn up an old measurement." >}}
+{{< figure class="hermes-figure" src="integration-flow-50dde8cb.svg" width="640" height="327" align="center" alt="Reading a cached value today does not change the time it was measured." caption="Fetching a cached state now can still turn up an old measurement." >}}
 
 That matters more for readings people act on. If a sensor has gone quiet, “the room is 21 degrees” hides the problem. “I don’t have a recent reading” tells me the room status is still unknown. Showing an older value might be useful in a troubleshooting screen, but I want a current-status answer to be explicit about how old it is before treating that value as evidence.
 
