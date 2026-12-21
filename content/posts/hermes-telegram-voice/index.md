@@ -26,7 +26,7 @@ That makes admission the first thing I care about. If a particular source messag
 
 The allowed path needs to retain which conversation the original message came from. I want the transcript of my follow-up to continue in that conversation and the reply to go back to the source that was admitted. A speech-to-text service returns words. It doesn’t get to supply new chat identity or context. Those come from the original event.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="398" align="center" alt="The source is checked before downloading. Whisper turns audio into text for the original conversation." caption="Admission comes before the audio fetch. The transcript keeps the original conversation context." >}}
+{{< figure class="hermes-figure" src="integration-flow-dae88fab.svg" width="640" height="398" align="center" alt="The source is checked before downloading. Whisper turns audio into text for the original conversation." caption="Admission comes before the audio fetch. The transcript keeps the original conversation context." >}}
 
 Getting that identity right also makes retries easier to think about. An update may be delivered again. I care whether the underlying message was already processed, including if it arrives under a different delivery event. Using a transient event counter as the only identity can make a repeated note look new. The synthetic tests drove duplicates and process restarts so the integration had to make that decision without relying on a perfectly behaved poller.
 
