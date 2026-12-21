@@ -1,18 +1,23 @@
 ---
-title: "Hermes and TodoChoo"
+title: "I only need to check the tyres once"
 date: 2026-11-29
-summary: "A task has to exist before a chat bubble can say it was added."
-description: "How TodoChoo task capture, local date ranges, and retry receipts work through Hermes."
+lastmod: 2026-12-21
+summary: "Teaching Hermes to retry a TodoChoo request without giving me the same chore twice."
+description: "Teaching Hermes to retry a TodoChoo request without giving me the same chore twice."
 tags: ["Hermes", "Hermes Integrations", "TodoChoo", "MCP"]
 author: "Sean"
 draft: false
 ---
 
-I already had TodoChoo and I already had Telegram. Naturally I decided there should be another way to connect them.
+I already built a Telegram bot for [TodoChoo](/posts/todochoo/). Naturally I decided I needed a second way to add a task from Telegram.
 
-TodoChoo’s own bot is good at turning short messages into tasks. I wanted a conversation in Hermes to be able to ask a question about existing tasks and occasionally add one. The words can be casual. The task app still needs a precise definition of what’s due, whose account it belongs to, and whether an add actually happened.
+This time I wanted to stay in a conversation with Hermes. Take two sample messages:
 
-This chapter of the Hermes series follows two invented requests. One is “Add ‘check the bike tyres’ for Thursday.” The other is “What’s due from Thursday to Sunday?” They sound like neighbours in a chat history. I found it helpful to design the two paths almost independently.
+> Add “check the bike tyres” for Thursday.
+
+> What’s due from Thursday to Sunday?
+
+If the second message times out I can ask again. If the first one times out I might already have a task. I’d like to find out before I add another one.
 
 ## Keep the task in the task app
 

@@ -1,18 +1,17 @@
 ---
-title: "Hermes and Uptime Kuma"
+title: "Was it down while I was asleep?"
 date: 2026-11-29
-summary: "There’s a big difference between ‘it’s up,’ ‘it was up,’ and ‘I haven’t checked lately.’"
-description: "How I made a chat status and outage-history integration report freshness, recovery, and incomplete monitoring evidence."
+lastmod: 2026-12-21
+summary: "I asked Uptime Kuma about last night. The awkward bit was the gap in the middle of the graph."
+description: "I asked Uptime Kuma about last night. The awkward bit was the gap in the middle of the graph."
 tags: ["Hermes", "Hermes Integrations", "Uptime Kuma", "Monitoring"]
 author: "Sean"
 draft: false
 ---
 
-The useful question about a service changes depending on when I ask. “Is it up right now?” is what I ask when I want to open it. “Was it down overnight?” is what I ask when I wake up to something odd and there’s no obvious problem anymore.
+Everything’s green by the time I open the status page. Lovely. What happened at 3 am?
 
-I wanted Hermes to answer both with evidence from Uptime Kuma. A status answer that sounds sensible is very easy to get. An answer that separates fresh state, historical checks, and the times nobody was checking took quite a bit more work.
-
-This is part of the Hermes integration series. The examples use a fictional service called *Workshop Pages*. It has an invented monitor and made-up heartbeat times. The questions are the same kind I’d ask about a real service. The answers in the examples describe the fixture.
+For my Uptime Kuma integration I gave Hermes a fictional service called *Workshop Pages* and some made-up heartbeat times. The fun part is taking a chunk of those heartbeats away. How much of last night can I still account for?
 
 ## A status page is a useful starting point
 

@@ -1,16 +1,19 @@
 ---
-title: "Hermes and Image Generation"
+title: "The image generator nobody called"
 date: 2026-11-29
-summary: "The real output is the picture I can open, which turns out to be a decent integration test."
-description: "A build note on exposing image generation through Hermes, recovering a missing tool, and verifying Telegram photo delivery."
+lastmod: 2026-12-21
+summary: "My Telegram bot could describe a sailboat just fine. Getting it to send a photo took some debugging."
+description: "My Telegram bot could describe a sailboat just fine. Getting it to send a photo took some debugging."
 tags: ["Hermes", "Hermes Integrations", "Image Generation", "Telegram"]
 author: "Sean"
 draft: false
 ---
 
-I wanted to ask for a picture in a chat and get a picture back. That sounds like one thing. It involves enough separate pieces that I got a very useful failure out of it before I got a picture.
+Here’s a sample request: “Draw me a red sailboat on a foggy lake.”
 
-For this chapter of the Hermes integration series, imagine the request is for an original illustration of a red sailboat on a foggy lake. There’s no reference image, person, or private document involved. I want the assistant to generate the illustration and send it back as a Telegram photo I can open.
+I can think of quite a few ways for an image generator to mess up a boat. The one I ran into with Hermes was further upstream. The model couldn’t see the image tool in the first place.
+
+I followed the request all the way to the Telegram photo, because I’d quite like to be able to tap on the boat when we’re done.
 
 ## The prompt isn't the output
 

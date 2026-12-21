@@ -1,16 +1,17 @@
 ---
-title: "Hermes and Hindsight"
+title: "What did we decide to put on the sign?"
 date: 2026-11-29
-summary: "I wanted to recover an old decision without trusting a surprisingly confident memory of it."
-description: "Engineering notes on scoped memory, ranked recall, source attribution, and recovering a memory store."
+lastmod: 2026-12-21
+summary: "I gave Hindsight two workshop names and went looking for the message that settled it."
+description: "I gave Hindsight two workshop names and went looking for the message that settled it."
 tags: ["Hermes", "Hermes Integrations", "Hindsight", "Self-Hosting"]
 author: "Sean"
 draft: false
 ---
 
-“Did we already decide which sign to use?” feels like the sort of thing a long-running assistant ought to answer. Unfortunately, it’s also the sort of thing an assistant can answer very fluently without finding the original decision.
+Imagine you’re printing a sign for a workshop. The committee kicked around two names, agreed on *Repair Lab* and promptly buried the decision under several weeks of chat. Which name comes up first if the losing suggestion got the most discussion?
 
-That’s what I wanted to work on with Hindsight. For this chapter of the Hermes integration series, the entire conversation is made up. Imagine an event committee tried two names for a workshop, then decided to use *Repair Lab* on the sign. A few weeks later someone asks, “What did we settle on for the sign?” There are sensible words in several conversations. I care about the decision, when it was made, and whether I can trace it back to something that actually happened in the example.
+That’s my made-up test case for plugging Hindsight into Hermes. I want the message where somebody actually picked the name. Preferably before I pay for the sign.
 
 ## Saving and looking something up are different jobs
 

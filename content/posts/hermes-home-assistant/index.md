@@ -1,18 +1,17 @@
 ---
-title: "Hermes and Home Assistant"
+title: "It was 21 °C yesterday"
 date: 2026-11-29
-summary: "The most important answer from a sensor can be that it hasn't checked in."
-description: "How I designed and verified scoped Home Assistant reads, freshness handling, and protected chat delivery."
+lastmod: 2026-12-21
+summary: "How I get a temperature out of Home Assistant without passing off an old reading as a live one."
+description: "How I get a temperature out of Home Assistant without passing off an old reading as a live one."
 tags: ["Hermes", "Hermes Integrations", "Home Assistant", "Self-Hosting"]
 author: "Sean"
 draft: false
 ---
 
-I have Home Assistant so I can ask questions about what the house is doing. Sometimes I already have a chat window open and want one of those answers there. The interesting part of connecting it to Hermes was trying to make the answer carry the same caveats as the original reading.
+The thermometer says 21 °C. Unplug it. What does the thermometer say now?
 
-In a fictional room, suppose a temperature sensor last said 21 °C. It makes a fairly good difference whether that happened a minute ago, happened yesterday, or is the cached value of a device that’s currently unavailable. I wanted the integration to know which question it was answering before it formatted the number.
-
-This chapter of the Hermes integration series is about sensor reads. An energy report and a voice transcription request also touch Home Assistant in different ways. The data and checks behind those are different enough that I don’t want a good result from one to stand in for the others.
+Depending on where I’m looking, I might still see a very convincing 21 °C. That’s the problem I wanted to solve when I hooked Hermes up to Home Assistant. In the examples below I’m using an imaginary room and one sensor with a rather unreliable attendance record.
 
 ## Let Home Assistant own the state
 

@@ -28,8 +28,10 @@ Telegram is the bit I interact with on my phone. The gateway picks up the messag
 
 Take the packing list. I’m making up the filenames here, but this is how I’d expect the conversation to go:
 
-> **Me:** What did I call that packing list?  
-> **Hermes:** I found `packing-list.md` and `packing-list-old.md`.  
+> **Me:** What did I call that packing list?
+>
+> **Hermes:** I found `packing-list.md` and `packing-list-old.md`.
+>
 > **Me:** What’s in the first one?
 
 There’s a pretty useful distinction between those two messages. The first one needs a filename search. The second one needs to open *one* file. If I’m trying to remember what I called a PDF, I really don’t need the contents of every PDF I own sent to a model to figure that out.

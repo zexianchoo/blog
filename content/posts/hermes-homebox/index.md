@@ -1,18 +1,19 @@
 ---
-title: "Hermes and Homebox"
+title: "Where did I put the spare filter?"
 date: 2026-11-29
-summary: "Looking up the spare filter and deciding that a photo proves I own one are two very different jobs."
-description: "An inventory integration with separate paths for Homebox lookup, photo and receipt drafts, and verified saves."
+lastmod: 2026-12-21
+summary: "Asking Homebox where something lives, then trying to get it into the inventory from a photo."
+description: "Asking Homebox where something lives, then trying to get it into the inventory from a photo."
 tags: ["Hermes", "Hermes Integrations", "Homebox", "Self-Hosting"]
 author: "Sean"
 draft: false
 ---
 
-Homebox answers a question I have with a fairly predictable frequency. I know I bought the spare thing. I have no idea where I put it.
+I know I bought the spare thing. I have no idea where I put it.
 
-I wanted to try that question from Hermes, which is the easy part to explain. The more interesting part is the opposite direction. How does a useful item arrive in an inventory in the first place? A typed lookup starts from an existing record. A photo, a walkthrough, or a receipt starts from evidence that may be incomplete or out of date. I ended up wanting separate paths because the same chat box hides that difference very well.
+That’s why I use Homebox. Of course, this only works if past me bothered to put the thing in Homebox. So along with letting Hermes look up an item, I started working on getting one into the inventory from a photo or a receipt.
 
-For this post, the item is a completely invented spare filter. Its box, label and receipt are invented too. The only location in the example is a bin in a pretend storage room. This is one chapter of the Hermes integration series.
+For the sake of this post I’ve invented a spare filter, a box and a storage bin. The receipt tells me I bought the filter. Good luck figuring out which bin it’s in from that.
 
 ## Start with the record that already exists
 

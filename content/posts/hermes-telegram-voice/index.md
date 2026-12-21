@@ -1,16 +1,19 @@
 ---
-title: "Hermes and Telegram Voice"
+title: "What happens when I send my bot a voice note?"
 date: 2026-11-29
-summary: "I wanted a voice note to behave like a message, with a few important differences."
-description: "Engineering notes on admitting, downloading, transcribing and safely routing Telegram voice notes."
+lastmod: 2026-12-21
+summary: "From Telegram audio to Whisper, and back to the conversation where I pressed Record."
+description: "From Telegram audio to Whisper, and back to the conversation where I pressed Record."
 tags: ["Hermes", "Hermes Integrations", "Telegram", "Voice"]
 author: "Sean"
 draft: false
 ---
 
-I wanted to talk to Hermes while my hands were busy. I was already using Telegram to type at it, so a voice note looked like the obvious shortcut. Technically it’s a message. The bit I underestimated is how many more things have to happen before the assistant has a sentence to answer.
+“What’s on my list for Saturday?”
 
-The examples in this chapter of the Hermes integration series use made-up speech such as “what’s on my list for Saturday?” I can synthesize that sentence for testing without borrowing anybody’s actual recording or giving the test harness real account access.
+Type that into Telegram and Hermes gets a sentence. Hold down the microphone and say it, and now I have a file download to deal with.
+
+I used synthetic speech for examples like this. Apart from sparing everyone my voice, it means I can send the exact same recording through the transcription code every time I change something.
 
 ## There are two separate deliveries
 

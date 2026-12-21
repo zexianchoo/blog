@@ -1,18 +1,19 @@
 ---
-title: "Hermes and Web Search"
+title: "Did my bot actually search the web?"
 date: 2026-11-29
-summary: "A correct-looking URL is a pretty weak substitute for actually looking something up."
-description: "What I wanted from Hermes web search, how I verified dispatch, and why a good link is only one piece of evidence."
+lastmod: 2026-12-21
+summary: "A Python docs link made a terrible test for web search. The model could get it right without searching."
+description: "A Python docs link made a terrible test for web search. The model could get it right without searching."
 tags: ["Hermes", "Hermes Integrations", "Web Search", "Open Source"]
 author: "Sean"
 draft: false
 ---
 
-Sometimes I want a chatbot to find me one exact page. I’m not looking for an essay or a tour of everything related to the topic. I want the docs I’ll need to keep open while I fix the thing.
+Try asking a model for the official Python docs for `pathlib.Path.walk`. Now take away its search tool and ask again.
 
-That’s the Hermes web-search integration I wanted to start with. There is a slightly annoying problem with testing it. A model may already know the address of a documentation page, or be able to construct a believable one. It can get the final answer right even when search never ran. I needed a test for the search itself alongside the test for a useful answer.
+If both replies give you the right link, did the web search integration work?
 
-This chapter of the Hermes integration series uses a public documentation question. Say I’m writing a Python utility and want the official reference for `pathlib.Path.walk`. There is a specific destination I can check, and no need to send private project details along with the question.
+That was my problem testing search in Hermes. As a person writing Python I’m done the moment I can click through to the docs. As the person who just wired up a search tool I’m still none the wiser.
 
 ## Pick a question with a real destination
 

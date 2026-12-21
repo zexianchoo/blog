@@ -1,18 +1,19 @@
 ---
-title: "Hermes and Seafile"
+title: "Two people, one Markdown file"
 date: 2026-11-29
-summary: "Finding a file from chat was easy to explain. Safely changing it took more work."
-description: "A technical build note on connecting Hermes Agent to Seafile, checking revisions, and proving a file survived a restart."
+lastmod: 2026-12-21
+summary: "What happens when I edit a Seafile checklist while Hermes is still working on it?"
+description: "What happens when I edit a Seafile checklist while Hermes is still working on it?"
 tags: ["Hermes", "Hermes Integrations", "Seafile", "Self-Hosting"]
 author: "Sean"
 draft: false
 ---
 
-The first useful thing I wanted Hermes to do was tell me what I called a file. I could already open Seafile and find it myself. I wanted to ask from chat because the thought “where’s that list?” tends to occur before I have a folder, filename, or even a very good search term in mind.
+Say I’m helping out at a repair café. I ask Hermes to add an extension cord to our checklist. In the time it takes to answer, someone else updates the same Markdown file in Seafile.
 
-This is the Seafile part of my Hermes build notes. The overview follows one filename lookup. Here I want to talk about the part after that, when I started doing things to the file and needed a better definition of “saved.”
+I’ve now got two perfectly reasonable edits and a very easy way to lose one of them.
 
-All files and messages in the walkthrough are invented. Let’s say I keep a Markdown checklist for a community repair café. I might want the name, the contents, or one change to the checklist. These make for three very similar messages and three fairly different storage operations.
+The café and its files are made up. I used this example to work through how my Seafile tools find a checklist, read it and decide whether it’s still safe to save.
 
 ## Start with filenames
 

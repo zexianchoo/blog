@@ -1,16 +1,19 @@
 ---
-title: "Hermes and Google Calendar"
+title: "Can I squeeze in half an hour tomorrow?"
 date: 2026-11-29
-summary: "Finding half an hour, showing me a proposal, and actually booking it are three different things."
-description: "A technical build note on calendar availability, confirmed event drafts, retries, and provider readback."
+lastmod: 2026-12-21
+summary: "Finding a gap in Google Calendar is easy until someone books it while I’m looking at it."
+description: "Finding a gap in Google Calendar is easy until someone books it while I’m looking at it."
 tags: ["Hermes", "Hermes Integrations", "Google Calendar", "APIs"]
 author: "Sean"
 draft: false
 ---
 
-I wanted to try asking Hermes, “Do I have half an hour tomorrow morning?” This is very close to the question I already ask myself while staring at a calendar. It’s also dangerously close to “put something on my calendar,” which is where I wanted the integration to slow down and show me what it thought I meant.
+“Do I have half an hour tomorrow morning?”
 
-This chapter of the Hermes integration series covers a calendar candidate and what I verified with test data. Everything in the walkthrough is fictional. Imagine I’m planning a short brake inspection for a bicycle I’m fixing for a community workshop. I want time for the work. I have no reason to invite anyone, send a message, or let the assistant infer the rest of my schedule.
+If the answer is yes, great. Please don’t put a meeting called *Half an hour* on my calendar.
+
+I used a fictional bike workshop to test my Google Calendar integration for Hermes. All I need is thirty minutes to check the brakes on a bicycle. Between the bot showing me a free slot and me deciding to take it, somebody else can book the same time.
 
 ## Availability is a window with holes in it
 
