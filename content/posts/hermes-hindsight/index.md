@@ -1,16 +1,20 @@
 ---
-title: "Hermes and Hindsight"
+title: "What did we decide to put on the sign?"
 date: 2026-11-29
-summary: "I wanted to recover an old decision without trusting a surprisingly confident memory of it."
-description: "Engineering notes on scoped memory, ranked recall, source attribution, and recovering a memory store."
+lastmod: 2026-12-21
+summary: "I gave Hindsight two workshop names and went looking for the message that settled it."
+description: "I gave Hindsight two workshop names and went looking for the message that settled it."
 tags: ["Hermes", "Hermes Integrations", "Hindsight", "Self-Hosting"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A wrench in a speech bubble stands out among older conversations."
 ---
 
-“Did we already decide which sign to use?” feels like the sort of thing a long-running assistant ought to answer. Unfortunately, it’s also the sort of thing an assistant can answer very fluently without finding the original decision.
+Imagine you’re printing a sign for a workshop. The committee kicked around two names, agreed on *Repair Lab* and promptly buried the decision under several weeks of chat. Which name comes up first if the losing suggestion got the most discussion?
 
-That’s what I wanted to work on with Hindsight. For this chapter of the Hermes integration series, the entire conversation is made up. Imagine an event committee tried two names for a workshop, then decided to use *Repair Lab* on the sign. A few weeks later someone asks, “What did we settle on for the sign?” There are sensible words in several conversations. I care about the decision, when it was made, and whether I can trace it back to something that actually happened in the example.
+That’s my made-up test case for plugging Hindsight into Hermes. I want the message where somebody actually picked the name. Preferably before I pay for the sign.
 
 ## Saving and looking something up are different jobs
 
@@ -28,7 +32,7 @@ A person can call the same thing a sign, a poster, a placard, or the thing we’
 
 Ranked recall gives me a better way to find candidates. I can judge more than the presence of the exact word. I still need to inspect what got returned. A highly ranked memory is evidence that the system found something relevant. It cannot decide whether *Fixing Club* was a rejected draft or the actual decision. Dates and source text still matter.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A question about a sign retrieves two eligible fictional memories. The assistant uses the later confirmed decision and cites its date." caption="Relevance finds candidates. A dated, attributable decision gives me a reason to trust the answer." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="346" align="center" alt="The earlier draft and later decision both match the query. Only one settled the name." caption="Relevance finds candidates. A dated, attributable decision gives me a reason to trust the answer." >}}
 
 A useful answer from the example might say, “The later workshop note says to use *Repair Lab* on the sign.” I can see where the answer came from and why it may differ from an earlier recollection. If the source is ambiguous, I’d rather see the two possibilities than have the assistant blend them into a name neither note mentioned.
 
@@ -77,8 +81,6 @@ A bulk import or another client adds a new acceptance test. A synthetic record r
 I verified an explicit ranked recall and a follow-up through the running chat path. A prefetch attempt timed out in the same verification, so I kept that behavior separate from the explicit lookup that worked. I’m much more comfortable saying “this recall path worked” than saying “the assistant always remembers.” One of those statements is something I can actually check.
 
 The other checks used fixtures around the tool and retrieval path. I could observe how a result was attributed, what happened if the memory service refused or timed out, and whether a casual turn needed to call recall at all. Those checks also made one of the tradeoffs fairly obvious. Putting recall behind every ordinary reply can add time and pull irrelevant history into questions that have nothing to do with it. Waiting for a useful question can be more predictable, but it also means I need the assistant to recognize when there’s something to look up.
-
-What I wanted at the beginning was a better answer to a tiny question about the past. It turns out that the answer needs a lot of work before the assistant talks. The source has to be eligible, the evidence has to remain attributable, and the integration has to admit when the lookup couldn’t finish. With those in place, “the note says *Repair Lab*” is finally a fairly simple thing to say.
 
 - [Hindsight source](https://github.com/vectorize-io/hindsight)
 - [Hermes Agent source and docs](https://github.com/NousResearch/hermes-agent)

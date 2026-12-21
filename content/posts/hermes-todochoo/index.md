@@ -1,18 +1,26 @@
 ---
-title: "Hermes and TodoChoo"
+title: "I only need to check the tyres once"
 date: 2026-11-29
-summary: "A task has to exist before a chat bubble can say it was added."
-description: "How TodoChoo task capture, local date ranges, and retry receipts work through Hermes."
+lastmod: 2026-12-21
+summary: "Teaching Hermes to retry a TodoChoo request without giving me the same chore twice."
+description: "Teaching Hermes to retry a TodoChoo request without giving me the same chore twice."
 tags: ["Hermes", "Hermes Integrations", "TodoChoo", "MCP"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A single red check mark across a bicycle wheel."
 ---
 
-I already had TodoChoo and I already had Telegram. Naturally I decided there should be another way to connect them.
+I already built a Telegram bot for [TodoChoo](/posts/todochoo/). Naturally I decided I needed a second way to add a task from Telegram.
 
-TodoChoo’s own bot is good at turning short messages into tasks. I wanted a conversation in Hermes to be able to ask a question about existing tasks and occasionally add one. The words can be casual. The task app still needs a precise definition of what’s due, whose account it belongs to, and whether an add actually happened.
+This time I wanted to stay in a conversation with Hermes. Take two sample messages:
 
-This chapter of the Hermes series follows two invented requests. One is “Add ‘check the bike tyres’ for Thursday.” The other is “What’s due from Thursday to Sunday?” They sound like neighbours in a chat history. I found it helpful to design the two paths almost independently.
+> Add “check the bike tyres” for Thursday.
+
+> What’s due from Thursday to Sunday?
+
+If the second message times out I can ask again. If the first one times out I might already have a task. I’d like to find out before I add another one.
 
 ## Keep the task in the task app
 
@@ -50,7 +58,7 @@ An add is where a lot of integrations get messy. The bot can receive a duplicate
 
 The integration uses a stable identity for a capture and stores the result with the task rather than treating every attempt as a brand-new add. The joined tests check an exact replay and a recovery request. The useful condition is one saved task and a response that refers back to the same outcome.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A fictional task capture saves one TodoChoo row and a receipt. A repeat of the same operation returns the existing receipt." caption="A repeated delivery can recover the first result without creating another task." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="334" align="center" alt="A repeated capture ID retrieves the same receipt. No second task is created." caption="A repeated delivery can recover the first result without creating another task." >}}
 
 Here’s the distinction I like. If I send two intentionally separate messages asking for the same task, those can be two separate requests. If the same message is delivered twice, I want one result. Deduplicating by the task title would make it impossible to express the first case, and deduplicating only in process memory would lose the second case as soon as that process restarts.
 
@@ -87,8 +95,6 @@ The joined date-range checks included normal wording and explicit dates. I also 
 I verified a live pairing through the application and exercised a due-task read through the running integration. I used the fixtures for the collision and replay cases, where I could choose exactly which request was duplicated and prove the resulting row count. Those are different kinds of evidence. The live path tells me the components can actually reach each other. The fixture tells me why a particular bad delivery order does not create duplicates.
 
 I also keep the earlier TodoChoo voice-capture work separate in my head. Transcribing a note, choosing a task tool, writing a task, and acknowledging the result are different steps. If the words were transcribed correctly and the task never saved, that’s a write problem. If the task was saved and the chat reply got lost, that’s a delivery problem. These are easier to debug when I can tell which part succeeded.
-
-I wanted this feature because I keep thinking of small things while I’m already doing something else. The resulting design feels more like work on the task app than work on an unusually clever bot. That’s probably why I like it. Once I decide what a due date and a successful add mean in TodoChoo, the assistant can make it easier to get there without inventing yet another version of the task.
 
 - [TodoChoo build journal](/posts/todochoo/)
 - [MCP tool specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)

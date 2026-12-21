@@ -1,53 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="496" viewBox="0 0 600 496" role="img" aria-labelledby="title description">
-<title id="title">Homebox inventory review</title>
-<desc id="description">Media becomes a draft before any independent save.</desc>
-<style>
-svg{--paper:#f1eef7;--line:#684797;--card:#fff;--last:#e9def6;--outline:#c8bad9;--ink:#221936;--muted:#544867;--glow:#efbc7e}
-text{font-family:system-ui,sans-serif;fill:var(--ink)}
-.head{font-size:30px;font-weight:700;letter-spacing:-.5px}
-.detail{font-size:23px;font-weight:520;fill:var(--muted)}
-.step{font-size:25px;font-weight:720;fill:var(--line)}
-.card{fill:var(--card);stroke:var(--outline);stroke-width:1.5}
-.last{fill:var(--last);stroke:var(--line);stroke-opacity:.6;stroke-width:1.5}
-@media(prefers-color-scheme:dark){
-svg{--paper:#1d192b;--line:#d6bafd;--card:#2d263e;--last:#3b2f58;--outline:#62557c;--ink:#faf5ff;--muted:#dbd0eb}
-}
-</style>
-<defs>
-  <clipPath id="panel"><rect x="1" y="1" width="598" height="494" rx="26"/></clipPath>
-  <radialGradient id="wash" cx="1" cy="0" r="1">
-    <stop stop-color="var(--glow)" stop-opacity=".44"/>
-    <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
-  </radialGradient>
-  <pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse">
-    <circle cx="2" cy="2" r="1.2" fill="var(--line)" opacity=".18"/>
-  </pattern>
-</defs>
-<g clip-path="url(#panel)">
-  <path d="M0 0h600v496H0z" fill="var(--paper)"/>
-  <path d="M0 0h600v496H0z" fill="url(#wash)"/>
-  <path d="M382 0h218v496H382z" fill="url(#dots)"/>
-</g>
-<rect x="1" y="1" width="598" height="494" rx="26" fill="none" stroke="var(--outline)" stroke-width="2"/>
-<path d="M66 71v354m-6-310 6 8 6-8m-12 118 6 8 6-8m-12 118 6 8 6-8" fill="none" stroke="var(--line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect class="card" x="105" y="28" width="462" height="86" rx="14"/>
-<circle class="card" cx="66" cy="71" r="22"/>
-<text class="step" x="66" y="80" text-anchor="middle">1</text>
-<text class="head" x="126" y="63">Pick an inventory photo</text>
-<text class="detail" x="126" y="96">Use the fictional filter box</text>
-<rect class="card" x="105" y="146" width="462" height="86" rx="14"/>
-<circle class="card" cx="66" cy="189" r="22"/>
-<text class="step" x="66" y="198" text-anchor="middle">2</text>
-<text class="head" x="126" y="181">Extract candidate fields</text>
-<text class="detail" x="126" y="214">A label suggests the item name</text>
-<rect class="card" x="105" y="264" width="462" height="86" rx="14"/>
-<circle class="card" cx="66" cy="307" r="22"/>
-<text class="step" x="66" y="316" text-anchor="middle">3</text>
-<text class="head" x="126" y="299">Show the proposal</text>
-<text class="detail" x="126" y="332">Check the title and location</text>
-<rect class="last" x="105" y="382" width="462" height="86" rx="14"/>
-<circle class="last" cx="66" cy="425" r="22"/>
-<text class="step" x="66" y="434" text-anchor="middle">4</text>
-<text class="head" x="126" y="417">Decide what to save</text>
-<text class="detail" x="126" y="450">Review happens before any write</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="382" viewBox="0 0 640 382" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">A photo is a draft</title>
+<desc id="desc">A photo supplies a candidate name. A person still has to review the location and save.</desc>
+<rect x="0" y="0" width="640" height="382" rx="22" fill="#101d29" />
+<rect x="28" y="26" width="7" height="28" rx="3" fill="#67e6c0" />
+<text x="50" y="49" text-anchor="start" font-size="26" font-weight="750" fill="#f6f4e9">A photo is a draft</text>
+<rect x="28" y="85" width="214" height="205" rx="12" fill="#f6f4e9" />
+<path d="M65 147l73 -30 68 30v82l-68 32 -73 -32zM65 147l73 33 68 -33M138 180v81" fill="none" stroke="#101d29" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M100 133l76 29v35" fill="none" stroke="#d36940" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M250 185H290m-9 -8l9 8 -9 8" fill="none" stroke="#b8ccd3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="300" y="85" width="312" height="205" rx="12" fill="#203544" />
+<text x="320" y="124" text-anchor="start" font-size="21" font-weight="600" fill="#b8ccd3">Item</text>
+<text x="320" y="161" text-anchor="start" font-size="26" font-weight="600" fill="#f6f4e9">Spare filter</text>
+<path d="M320 184H590" fill="none" stroke="#41596a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<text x="320" y="220" text-anchor="start" font-size="21" font-weight="600" fill="#b8ccd3">Location</text>
+<text x="320" y="258" text-anchor="start" font-size="25" font-weight="600" fill="#ffce73">Needs review</text>
+<text x="320" y="344" text-anchor="middle" font-size="25" font-weight="600" fill="#67e6c0">Review the draft before saving</text>
 </svg>

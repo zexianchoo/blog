@@ -1,16 +1,22 @@
 ---
-title: "Hermes and Image Generation"
+title: "The image generator nobody called"
 date: 2026-11-29
-summary: "The real output is the picture I can open, which turns out to be a decent integration test."
-description: "A build note on exposing image generation through Hermes, recovering a missing tool, and verifying Telegram photo delivery."
+lastmod: 2026-12-21
+summary: "My Telegram bot could describe a sailboat just fine. Getting it to send a photo took some debugging."
+description: "My Telegram bot could describe a sailboat just fine. Getting it to send a photo took some debugging."
 tags: ["Hermes", "Hermes Integrations", "Image Generation", "Telegram"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A red sailboat reflected in a misty mountain lake."
 ---
 
-I wanted to ask for a picture in a chat and get a picture back. That sounds like one thing. It involves enough separate pieces that I got a very useful failure out of it before I got a picture.
+Here’s a sample request: “Draw me a red sailboat on a foggy lake.”
 
-For this chapter of the Hermes integration series, imagine the request is for an original illustration of a red sailboat on a foggy lake. There’s no reference image, person, or private document involved. I want the assistant to generate the illustration and send it back as a Telegram photo I can open.
+I can think of quite a few ways for an image generator to mess up a boat. The one I ran into with Hermes was further upstream. The model couldn’t see the image tool in the first place.
+
+I followed the request all the way to the Telegram photo, because I’d quite like to be able to tap on the boat when we’re done.
 
 ## The prompt isn't the output
 
@@ -20,7 +26,7 @@ If I ask for “a little red sailboat on a foggy lake,” the prompt can give th
 
 I think of this as a request to make a file. The response can describe the goal and perhaps say it’s making progress, but it needs pixels at the end. “I made you a lovely sailboat picture” is a very friendly sentence. If the image failed to reach me, I bought a sentence with no sailboat.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A fictional sailboat prompt passes through Hermes tool selection, generation and Telegram photo delivery." caption="The request is complete when it produces an image attachment I can open from the chat." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="364" align="center" alt="The model needs a visible tool. An image file then needs to reach Telegram." caption="The request is complete when it produces an image attachment I can open from the chat." >}}
 
 One detail I like about this example is that I can test it without agreeing that the picture looks great. A generated image can be a mediocre red sailboat and still show that the integration worked. Evaluating the picture’s composition, or whether the model followed the prompt exactly, is a separate question I can answer once the file actually arrives.
 
@@ -87,8 +93,6 @@ I like having an image tool available next to ordinary chat. I can ask for a lit
 The prompt can carry things that matter to the result, such as subject, style and composition. I don’t think it needs to solve the entire creative project in one go. If I want a new version, a follow-up can say “make the fog lighter” or “move the sailboat to the right.” That’s much more useful when the previous image is known and available. Otherwise the assistant may be describing a revision to something neither of us can see.
 
 The work I verified was the tool path and Telegram delivery for a neutral request. I’d exercise a separate flow for editing a reference image or continuing a sequence of revisions. There’s a different asset to keep track of, and there may be new decisions about which attachment the user meant. I’d treat those as their own tests instead of assuming that every possible kind of image request got covered by the one sailboat.
-
-In the end my favourite check is still the most obvious one. Ask for a harmless picture and open the attachment. If it didn’t arrive, I have a specific place to begin looking. If it did, I can finally get on with deciding whether that’s a decent sailboat.
 
 - [Hermes Tool Gateway documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway)
 - [Telegram Bot API](https://core.telegram.org/bots/api)

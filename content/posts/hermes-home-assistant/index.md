@@ -1,18 +1,20 @@
 ---
-title: "Hermes and Home Assistant"
+title: "It was 21 °C yesterday"
 date: 2026-11-29
-summary: "The most important answer from a sensor can be that it hasn't checked in."
-description: "How I designed and verified scoped Home Assistant reads, freshness handling, and protected chat delivery."
+lastmod: 2026-12-21
+summary: "How I get a temperature out of Home Assistant without passing off an old reading as a live one."
+description: "How I get a temperature out of Home Assistant without passing off an old reading as a live one."
 tags: ["Hermes", "Hermes Integrations", "Home Assistant", "Self-Hosting"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A thermometer inside a house beside a disconnected power plug."
 ---
 
-I have Home Assistant so I can ask questions about what the house is doing. Sometimes I already have a chat window open and want one of those answers there. The interesting part of connecting it to Hermes was trying to make the answer carry the same caveats as the original reading.
+The thermometer says 21 °C. Unplug it. What does the thermometer say now?
 
-In a fictional room, suppose a temperature sensor last said 21 °C. It makes a fairly good difference whether that happened a minute ago, happened yesterday, or is the cached value of a device that’s currently unavailable. I wanted the integration to know which question it was answering before it formatted the number.
-
-This chapter of the Hermes integration series is about sensor reads. An energy report and a voice transcription request also touch Home Assistant in different ways. The data and checks behind those are different enough that I don’t want a good result from one to stand in for the others.
+Depending on where I’m looking, I might still see a very convincing 21 °C. That’s the problem I wanted to solve when I hooked Hermes up to Home Assistant. In the examples below I’m using an imaginary room and one sensor with a rather unreliable attendance record.
 
 ## Let Home Assistant own the state
 
@@ -37,7 +39,7 @@ Here’s the small example I used when thinking through the display.
 
 There are several clocks that sound plausible. The time I asked the question records my request. The time the integration retrieved the state records the read. The time attached to the actual sensor state is the relevant one for freshness. A state fetch that happened now can still retrieve an ancient measurement.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A fictional sensor value is fetched, the timestamp and source state are checked, and a stale value produces a freshness message instead of a current reading." caption="Fetching a cached state now can still turn up an old measurement." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="327" align="center" alt="Reading a cached value today does not change the time it was measured." caption="Fetching a cached state now can still turn up an old measurement." >}}
 
 That matters more for readings people act on. If a sensor has gone quiet, “the room is 21 degrees” hides the problem. “I don’t have a recent reading” tells me the room status is still unknown. Showing an older value might be useful in a troubleshooting screen, but I want a current-status answer to be explicit about how old it is before treating that value as evidence.
 
@@ -86,8 +88,6 @@ I used a disposable Home Assistant instance with fictional identities and values
 For the privacy check, I put a recognizable value and an extra source field in the fixture. I checked the permitted chat response and looked at the model and retention boundaries that were part of that run. A denied or disabled path made zero source requests in the fixture. Separately, I checked recovery by correcting a deliberately mismatched synthetic selection and retrying through the intended path.
 
 I keep the synthetic description in the write-up because it helps explain what this evidence establishes. It tells me the controls and error handling work in the setup I exercised. It doesn’t turn all the possible official MCP, sensor, or energy variants into verified production features. Even after a running status path is checked, changing what it reads or where it gets a timestamp means I have something new to verify.
-
-One nice side effect is that I now have a much better checklist for the next sensor question. Which source owns the number? Can I tell whether it’s recent? What should the assistant say if the source is quiet? I thought this would be a thing where I connected a popular home automation app to a chatbot and moved on. Apparently I had to learn what “current room temperature” means first.
 
 - [Home Assistant REST API](https://developers.home-assistant.io/docs/api/rest/)
 - [Home Assistant MCP server integration](https://www.home-assistant.io/integrations/mcp_server/)

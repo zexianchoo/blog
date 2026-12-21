@@ -1,16 +1,22 @@
 ---
-title: "Hermes and Google Calendar"
+title: "Can I squeeze in half an hour tomorrow?"
 date: 2026-11-29
-summary: "Finding half an hour, showing me a proposal, and actually booking it are three different things."
-description: "A technical build note on calendar availability, confirmed event drafts, retries, and provider readback."
+lastmod: 2026-12-21
+summary: "Finding a gap in Google Calendar is easy until someone books it while I’m looking at it."
+description: "Finding a gap in Google Calendar is easy until someone books it while I’m looking at it."
 tags: ["Hermes", "Hermes Integrations", "Google Calendar", "APIs"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A clock with half its face highlighted overlaps a calendar."
 ---
 
-I wanted to try asking Hermes, “Do I have half an hour tomorrow morning?” This is very close to the question I already ask myself while staring at a calendar. It’s also dangerously close to “put something on my calendar,” which is where I wanted the integration to slow down and show me what it thought I meant.
+“Do I have half an hour tomorrow morning?”
 
-This chapter of the Hermes integration series covers a calendar candidate and what I verified with test data. Everything in the walkthrough is fictional. Imagine I’m planning a short brake inspection for a bicycle I’m fixing for a community workshop. I want time for the work. I have no reason to invite anyone, send a message, or let the assistant infer the rest of my schedule.
+If the answer is yes, great. Please don’t put a meeting called *Half an hour* on my calendar.
+
+I used a fictional bike workshop to test my Google Calendar integration for Hermes. All I need is thirty minutes to check the brakes on a bicycle. Between the bot showing me a free slot and me deciding to take it, somebody else can book the same time.
 
 ## Availability is a window with holes in it
 
@@ -28,7 +34,7 @@ Picking a space on a calendar and creating an event are different operations. Th
 
 I designed the create flow around a preview. It shows the title and time the integration intends to save. I get to see those values before the application can make the change. If I ask for a different title or choose a different slot, that means preparing a new proposal. I don’t want the words “yes, that looks right” to refer to an event the assistant silently rebuilt after showing me something else.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A fictional free slot leads to a reviewable event proposal, an explicit confirmation, and a readback of the event saved by Google Calendar." caption="An available slot, an accepted proposal, and a saved event each have their own evidence." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="402" align="center" alt="Check availability again after confirmation. Only a free slot can be booked." caption="An available slot, an accepted proposal, and a saved event each have their own evidence." >}}
 
 This is particularly useful when the title comes from another application. The fixture used a TodoChoo task as a title candidate. If the query returns multiple tasks, I want the assistant to ask which one I mean. I’d be fairly surprised to see a calendar entry called *check the workshop posters* when I wanted to check the bicycle brakes. A selected task supplies a title. It does not have to become a complicated cross-app object before I can use it.
 
@@ -86,8 +92,6 @@ I exercised the availability and creation paths with a simulated provider and a 
 I also exercised the tool through the actual Hermes messaging path around a scripted model. A later test with direct tool schemas found a difference in a conversation that was already open. The tool list available at the time of confirmation didn’t include what the turn needed. That was a genuine integration bug. The initial preview worked, and a fixture that started another fresh conversation could have made the entire path look healthy. Keeping the relevant tools available through the warm session let the actual review-to-confirm sequence work in the retest.
 
 I’m treating those controlled tests as candidate evidence. They establish what that provider and chat fixture did. They don’t tell me that every natural phrase will choose the right tool, or stand in for an authorized live-calendar write. I want a separate test on the intended service before claiming that kind of result. It’s a very different thing to prove you can save a disposable record and to ask a running integration to change a calendar somebody depends on.
-
-The feature is more deliberate than I initially pictured. I thought it would be one line in chat and then a new event would appear. I still want the availability question to feel that simple. For the write, I’m happy to spend one extra turn checking whether Hermes and I are imagining the same half hour.
 
 - [Google Calendar Freebusy API](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query)
 - [Google Calendar Events API](https://developers.google.com/workspace/calendar/api/v3/reference/events)

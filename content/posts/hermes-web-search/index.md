@@ -1,18 +1,22 @@
 ---
-title: "Hermes and Web Search"
+title: "Did my bot actually search the web?"
 date: 2026-11-29
-summary: "A correct-looking URL is a pretty weak substitute for actually looking something up."
-description: "What I wanted from Hermes web search, how I verified dispatch, and why a good link is only one piece of evidence."
+lastmod: 2026-12-21
+summary: "A Python docs link made a terrible test for web search. The model could get it right without searching."
+description: "A Python docs link made a terrible test for web search. The model could get it right without searching."
 tags: ["Hermes", "Hermes Integrations", "Web Search", "Open Source"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A magnifying glass reveals an eye over a globe."
 ---
 
-Sometimes I want a chatbot to find me one exact page. I’m not looking for an essay or a tour of everything related to the topic. I want the docs I’ll need to keep open while I fix the thing.
+Try asking a model for the official Python docs for `pathlib.Path.walk`. Now take away its search tool and ask again.
 
-That’s the Hermes web-search integration I wanted to start with. There is a slightly annoying problem with testing it. A model may already know the address of a documentation page, or be able to construct a believable one. It can get the final answer right even when search never ran. I needed a test for the search itself alongside the test for a useful answer.
+If both replies give you the right link, did the web search integration work?
 
-This chapter of the Hermes integration series uses a public documentation question. Say I’m writing a Python utility and want the official reference for `pathlib.Path.walk`. There is a specific destination I can check, and no need to send private project details along with the question.
+That was my problem testing search in Hermes. As a person writing Python I’m done the moment I can click through to the docs. As the person who just wired up a search tool I’m still none the wiser.
 
 ## Pick a question with a real destination
 
@@ -22,7 +26,7 @@ For this example, I want the Python standard library reference. I want to land a
 
 Search gives the assistant a way to find candidates. Fetching or opening a page gives it a second way to verify what one candidate actually contains. If the request is to find a page, I don’t necessarily need the assistant to fetch every plausible result. If the request is to explain how the API behaves, I’d rather have it inspect the cited reference before writing the explanation.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A request for official Python documentation leads to a public search, a check of the selected source, and a reply with the exact reference." caption="A search hit identifies a candidate. The official page establishes whether it’s the reference I meant." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="366" align="center" alt="A known URL can come from memory. A tool call and the source page answer different questions." caption="A search hit identifies a candidate. The official page establishes whether it’s the reference I meant." >}}
 
 I’m fairly happy with a reply that gives me a useful link and one sentence about why it fits. Especially on a phone, there’s a big gap between getting the link I asked for and getting three paragraphs before I can look for it myself. The difficult part of this feature lives mostly behind that short response.
 
@@ -93,8 +97,6 @@ Documentation has a helpful property that some search questions don’t. A proje
 For an answer I’m going to act on, I want the assistant to carry the facts that make it checkable. Which page? Which product or version? Does the page actually say the thing I was told? Looking those up can be a very small operation. It avoids making a plausible search snippet do more work than it was meant to do.
 
 If a source can’t be reached, I want that visible. The assistant can still tell me what it found in another source or make a bounded statement about what it couldn’t verify. As the reader, I’m usually capable of opening the link and deciding whether I trust it. The most useful thing it can do is get me to the right evidence.
-
-That’s why the plain documentation example is the one I kept. It’s a small job I’d actually ask the assistant to do. It makes the difference between a working conversation, a working search, and a correct source visible without needing an elaborate demo.
 
 - [Python pathlib documentation](https://docs.python.org/3/library/pathlib.html#pathlib.Path.walk)
 - [Hermes Tool Gateway documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway)

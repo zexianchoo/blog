@@ -1,49 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="490" viewBox="0 0 600 490" role="img" aria-labelledby="title description">
-<title id="title">The roles behind a Hermes tool call</title>
-<desc id="description">The messaging gateway supplies the conversation turn. The assistant calls an adapter, which talks to the application responsible for durable records. The gateway keeps separate conversation state.</desc>
-<style>
-svg{--paper:#f1eef7;--card:#fff;--line:#614292;--outline:#bfaed4;--ink:#221936;--muted:#514363;--state:#ede4f7;--record:#ddefe6;--record-line:#2a7755}
-text{font-family:system-ui,sans-serif;fill:var(--ink)}
-.head{font-size:32px;font-weight:700;letter-spacing:-.5px}
-.detail{font-size:22px;font-weight:550;fill:var(--muted)}
-.card,.state,.record{stroke:var(--outline);stroke-width:1.7}
-.card{fill:var(--card)}
-.state{fill:var(--state);stroke:var(--line)}
-.record{fill:var(--record);stroke:var(--record-line)}
-.arrow,.side{fill:none;stroke:var(--line);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.side{stroke-dasharray:4 5}
-@media(prefers-color-scheme:dark){
-svg{--paper:#1d192b;--card:#2d263e;--line:#d6bafd;--outline:#62557c;--ink:#faf5ff;--muted:#dbd0eb;--state:#3b2f58;--record:#23493b;--record-line:#84d4ac}
-}
-</style>
-<defs>
-  <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-    <path d="M0 20V0h20" fill="none" stroke="var(--line)" opacity=".13"/>
-  </pattern>
-  <clipPath id="panel"><rect x="1" y="1" width="598" height="488" rx="26"/></clipPath>
-</defs>
-<g clip-path="url(#panel)">
-  <rect width="600" height="490" fill="var(--paper)"/>
-  <path d="M0 292h600v198H0z" fill="url(#grid)"/>
-</g>
-<rect x="1" y="1" width="598" height="488" rx="26" fill="none" stroke="var(--outline)" stroke-width="2"/>
-<rect class="card" x="30" y="30" width="258" height="87" rx="16"/>
-<rect class="card" x="330" y="30" width="240" height="87" rx="16"/>
-<rect class="card" x="330" y="151" width="240" height="86" rx="16"/>
-<rect class="record" x="330" y="276" width="240" height="87" rx="16"/>
-<rect class="state" x="30" y="276" width="258" height="87" rx="16"/>
-<path class="arrow" d="M292 74h32m-7-7 7 7-7 7M450 122v24m-7-7 7 7 7-7M450 242v28m-7-7 7 7 7-7"/>
-<path class="side" d="M358 120v18H157v131"/>
-<text class="head" x="49" y="69">Telegram</text>
-<text class="detail" x="49" y="100">Message and reply</text>
-<text class="head" x="349" y="69">Hermes</text>
-<text class="detail" x="349" y="100">Agent and gateway</text>
-<text class="head" x="349" y="191">Tool adapter</text>
-<text class="detail" x="349" y="221">One bounded job</text>
-<text class="head" x="349" y="316">Source app</text>
-<text class="detail" x="349" y="346">Durable records</text>
-<text class="head" x="49" y="316">Chat state</text>
-<text class="detail" x="49" y="346">Current conversation</text>
-<text class="detail" x="49" y="411">The app returns what happened.</text>
-<text class="detail" x="49" y="444">Hermes turns the result into a reply.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="0 0 640 440" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">Where a Telegram message goes</title>
+<desc id="desc">Hermes handles the conversation. An adapter reads the durable file in Seafile.</desc>
+<rect x="0" y="0" width="640" height="440" rx="22" fill="#101d29" />
+<rect x="28" y="26" width="7" height="28" rx="3" fill="#67e6c0" />
+<text x="50" y="49" text-anchor="start" font-size="26" font-weight="750" fill="#f6f4e9">Where a Telegram message goes</text>
+<rect x="28" y="92" width="178" height="62" rx="12" fill="#99c5ff" />
+<text x="117.0" y="131.16" text-anchor="middle" font-size="24" font-weight="600" fill="#101d29">Telegram</text>
+<path d="M216 111H265m-9 -8l9 8 -9 8" fill="none" stroke="#b8ccd3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M265 136H216m9 -8l-9 8 9 8" fill="none" stroke="#67e6c0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="276" y="74" width="336" height="170" rx="18" fill="#203544" />
+<text x="444" y="112" text-anchor="middle" font-size="26" font-weight="600" fill="#f6f4e9">Hermes gateway</text>
+<path d="M300 133H588" fill="none" stroke="#41596a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<text x="444" y="172" text-anchor="middle" font-size="25" font-weight="600" fill="#67e6c0">Agent + tools</text>
+<text x="444" y="212" text-anchor="middle" font-size="22" font-weight="600" fill="#b8ccd3">Conversation state</text>
+<path d="M420 255V292m-8 -9 8 9 8 -9" fill="none" stroke="#b8ccd3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M465 292V255l-8 9m8 -9 8 9" fill="none" stroke="#67e6c0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="276" y="303" width="336" height="62" rx="12" fill="#ffce73" />
+<text x="444.0" y="342.16" text-anchor="middle" font-size="24" font-weight="600" fill="#101d29">Seafile adapter</text>
+<rect x="28" y="303" width="178" height="62" rx="12" fill="#67e6c0" />
+<text x="117.0" y="342.16" text-anchor="middle" font-size="24" font-weight="600" fill="#101d29">Seafile</text>
+<path d="M265 324H216m9 -8l-9 8 9 8" fill="none" stroke="#b8ccd3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M216 346H265m-9 -8l9 8 -9 8" fill="none" stroke="#67e6c0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<text x="117" y="402" text-anchor="middle" font-size="22" font-weight="600" fill="#b8ccd3">File + revision</text>
+<text x="444" y="402" text-anchor="middle" font-size="22" font-weight="600" fill="#b8ccd3">Scoped operations</text>
 </svg>

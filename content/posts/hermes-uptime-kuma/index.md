@@ -1,18 +1,20 @@
 ---
-title: "Hermes and Uptime Kuma"
+title: "Was it down while I was asleep?"
 date: 2026-11-29
-summary: "There’s a big difference between ‘it’s up,’ ‘it was up,’ and ‘I haven’t checked lately.’"
-description: "How I made a chat status and outage-history integration report freshness, recovery, and incomplete monitoring evidence."
+lastmod: 2026-12-21
+summary: "I asked Uptime Kuma about last night. The awkward bit was the gap in the middle of the graph."
+description: "I asked Uptime Kuma about last night. The awkward bit was the gap in the middle of the graph."
 tags: ["Hermes", "Hermes Integrations", "Uptime Kuma", "Monitoring"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A heartbeat trace breaks beneath a crescent moon."
 ---
 
-The useful question about a service changes depending on when I ask. “Is it up right now?” is what I ask when I want to open it. “Was it down overnight?” is what I ask when I wake up to something odd and there’s no obvious problem anymore.
+Everything’s green by the time I open the status page. Lovely. What happened at 3 am?
 
-I wanted Hermes to answer both with evidence from Uptime Kuma. A status answer that sounds sensible is very easy to get. An answer that separates fresh state, historical checks, and the times nobody was checking took quite a bit more work.
-
-This is part of the Hermes integration series. The examples use a fictional service called *Workshop Pages*. It has an invented monitor and made-up heartbeat times. The questions are the same kind I’d ask about a real service. The answers in the examples describe the fixture.
+For my Uptime Kuma integration I gave Hermes a fictional service called *Workshop Pages* and some made-up heartbeat times. The fun part is taking a chunk of those heartbeats away. How much of last night can I still account for?
 
 ## A status page is a useful starting point
 
@@ -41,7 +43,7 @@ There’s also no magic in the name of a monitor. The fact that *Workshop Pages*
 
 For overnight history, I want the observations in order. Suppose the example service failed a check at 01:30, failed again at 01:35, and passed at 01:40. I can say the first observed failure was at 01:30 and the first observed recovery was at 01:40. Those are check times. The service could have actually gone down between the previous passing check and 01:30.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="An overnight monitor history shows a last passing check, an interval with failed checks, and a later passing check that confirms recovery." caption="Report the time of the observed failures and recovery. The interval between checks remains an estimate." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="338" align="center" alt="Two failed checks five minutes apart are followed by a passing check at 01:40." caption="Report the time of the observed failures and recovery. The interval between checks remains an estimate." >}}
 
 If I want to know how long the outage lasted, the difference is important. The observations give me a range and a confidence level. An assistant can put that in one sentence. I’d rather have “first failed check at 01:30, healthy again by 01:40” than an exact-sounding ten-minute outage when the checks don’t support that precision.
 
@@ -86,8 +88,6 @@ I started with a disposable Kuma instance and synthetic heartbeats. That gave me
 The joined fixture put the actual Hermes chat adapter around the integration, with a scripted model and fake Telegram messages. I checked a current result, an overnight failure, a follow-up with a recovery, and a paused monitor whose latest result had aged out. I wanted the follow-up in particular because I don’t always repeat a monitor’s full name once I’ve started asking about it. The app still needed to use the correct result.
 
 I also exercised the running monitoring integration. The live check confirmed the chat path could get evidence from the deployed service. The examples here still use the disposable monitor. A real check is useful for proving the pieces connect, and a controlled timeline is useful for proving what a particular sequence should mean. I don’t want one used as a replacement for the other.
-
-The goal I had at the beginning was much simpler. I wanted to know whether a thing was down without opening another dashboard. I got there by making the assistant say a little more about how it knows. “Last check passed five minutes ago” is only a few extra words. It’s also a much better answer to a question I might actually make a decision from.
 
 - [Uptime Kuma source](https://github.com/louislam/uptime-kuma)
 - [Hermes Agent source and docs](https://github.com/NousResearch/hermes-agent)

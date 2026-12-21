@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="328" viewBox="0 0 640 328" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">Two tabs in the same repo</title>
+<desc id="desc">The first prompt distinguishes two Jcode sessions that have the same working directory.</desc>
+<rect x="0" y="0" width="640" height="328" rx="22" fill="#101d29" />
+<rect x="28" y="26" width="7" height="28" rx="3" fill="#67e6c0" />
+<text x="50" y="49" text-anchor="start" font-size="26" font-weight="750" fill="#f6f4e9">Two tabs in the same repo</text>
+<rect x="28" y="89" width="284" height="58" rx="12" fill="#203544" />
+<text x="170.0" y="126.16" text-anchor="middle" font-size="24" font-weight="600" fill="#f6f4e9">1</text>
+<text x="170" y="179" text-anchor="middle" font-size="21" font-weight="600" fill="#b8ccd3">aoc-media-control</text>
+<path d="M170 193V222m-8 -9 8 9 8 -9" fill="none" stroke="#b8ccd3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="28" y="238" width="284" height="60" rx="12" fill="#67e6c0" />
+<text x="170.0" y="276.16" text-anchor="middle" font-size="24" font-weight="600" fill="#101d29">Bluetooth output</text>
+<rect x="328" y="89" width="284" height="58" rx="12" fill="#203544" />
+<text x="470.0" y="126.16" text-anchor="middle" font-size="24" font-weight="600" fill="#f6f4e9">2</text>
+<text x="470" y="179" text-anchor="middle" font-size="21" font-weight="600" fill="#b8ccd3">aoc-media-control</text>
+<path d="M470 193V222m-8 -9 8 9 8 -9" fill="none" stroke="#b8ccd3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="328" y="238" width="284" height="60" rx="12" fill="#99c5ff" />
+<text x="470.0" y="276.16" text-anchor="middle" font-size="24" font-weight="600" fill="#101d29">AirPlay seeking</text>
+</svg>

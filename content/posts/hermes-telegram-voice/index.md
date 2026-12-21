@@ -1,16 +1,22 @@
 ---
-title: "Hermes and Telegram Voice"
+title: "What happens when I send my bot a voice note?"
 date: 2026-11-29
-summary: "I wanted a voice note to behave like a message, with a few important differences."
-description: "Engineering notes on admitting, downloading, transcribing and safely routing Telegram voice notes."
+lastmod: 2026-12-21
+summary: "From Telegram audio to Whisper, and back to the conversation where I pressed Record."
+description: "From Telegram audio to Whisper, and back to the conversation where I pressed Record."
 tags: ["Hermes", "Hermes Integrations", "Telegram", "Voice"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A vintage microphone surrounded by an audio waveform."
 ---
 
-I wanted to talk to Hermes while my hands were busy. I was already using Telegram to type at it, so a voice note looked like the obvious shortcut. Technically it’s a message. The bit I underestimated is how many more things have to happen before the assistant has a sentence to answer.
+“What’s on my list for Saturday?”
 
-The examples in this chapter of the Hermes integration series use made-up speech such as “what’s on my list for Saturday?” I can synthesize that sentence for testing without borrowing anybody’s actual recording or giving the test harness real account access.
+Type that into Telegram and Hermes gets a sentence. Hold down the microphone and say it, and now I have a file download to deal with.
+
+I used synthetic speech for examples like this. Apart from sparing everyone my voice, it means I can send the exact same recording through the transcription code every time I change something.
 
 ## There are two separate deliveries
 
@@ -20,7 +26,7 @@ That makes admission the first thing I care about. If a particular source messag
 
 The allowed path needs to retain which conversation the original message came from. I want the transcript of my follow-up to continue in that conversation and the reply to go back to the source that was admitted. A speech-to-text service returns words. It doesn’t get to supply new chat identity or context. Those come from the original event.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="The assistant checks the source of a fictional voice note before fetching its audio, transcribes it, and returns a reply to the original Telegram conversation." caption="Admission comes before the audio fetch. The transcript keeps the original conversation context." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="398" align="center" alt="The source is checked before downloading. Whisper turns audio into text for the original conversation." caption="Admission comes before the audio fetch. The transcript keeps the original conversation context." >}}
 
 Getting that identity right also makes retries easier to think about. An update may be delivered again. I care whether the underlying message was already processed, including if it arrives under a different delivery event. Using a transient event counter as the only identity can make a repeated note look new. The synthetic tests drove duplicates and process restarts so the integration had to make that decision without relying on a perfectly behaved poller.
 

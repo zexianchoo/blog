@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(26)">
+<circle cx="3" cy="3" r="1.45" fill="#0f2344" opacity=".42"/>
+</pattern>
+<filter id="grain">
+<feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/>
+<feColorMatrix type="saturate" values="0"/>
+</filter>
+</defs>
+<rect fill="#2d5ea3" x="0" y="0" width="900" height="400" rx="0"/>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="-32" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="16" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="64" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="112" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="160" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="208" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="256" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="304" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="352" width="1120" height="24" rx="0"/>
+</g>
+<g transform="rotate(-16 450 200)">
+<rect fill="url(#dots)" x="-100" y="400" width="1120" height="24" rx="0"/>
+</g>
+<ellipse fill="#0f2344" cx="402" cy="206" rx="176" ry="176"/>
+<ellipse fill="#63d9cb" cx="395" cy="197" rx="166" ry="166"/>
+<ellipse style="fill:none;stroke:#0f2344;stroke-width:6" fill="#0f2344" cx="395" cy="197" rx="65" ry="166"/>
+<ellipse style="fill:none;stroke:#0f2344;stroke-width:6" fill="#0f2344" cx="395" cy="197" rx="122" ry="166"/>
+<path fill="none" d="M395 32V362M229 197H560M254 112Q395 166 536 112M254 282Q395 228 536 282" stroke="#0f2344" stroke-width="6"/>
+<g transform="rotate(36 519 154)">
+<rect fill="#0f2344" x="605" y="131" width="192" height="46" rx="18"/>
+<rect fill="#f86045" x="640" y="121" width="169" height="62" rx="20"/>
+<rect fill="#efc248" x="654" y="121" width="18" height="62" rx="0"/>
+<rect fill="url(#dots)" x="672" y="156" width="135" height="27" rx="0"/>
+<ellipse fill="#0f2344" cx="519" cy="154" rx="125" ry="125"/>
+<ellipse fill="#fcf1c7" cx="519" cy="154" rx="109" ry="109"/>
+<ellipse fill="#efc248" cx="519" cy="154" rx="95" ry="95"/>
+<path fill="#0f2344" d="M420 154Q519 39 618 154Q519 269 420 154Z" />
+<ellipse fill="#fcf1c7" cx="519" cy="154" rx="50" ry="50"/>
+<ellipse fill="#0f2344" cx="519" cy="154" rx="35" ry="35"/>
+<ellipse fill="#fcf1c7" cx="503" cy="141" rx="12" ry="12"/>
+</g>
+<g transform="translate(163 116) scale(2.4)">
+<path fill="#fcf1c7" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+<g transform="translate(728 74) scale(1.6)">
+<path fill="#efc248" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+<rect width="900" height="400" filter="url(#grain)" opacity=".19" style="mix-blend-mode:soft-light"/>
+</svg>
