@@ -7,6 +7,9 @@ description: "What happens when I edit a Seafile checklist while Hermes is still
 tags: ["Hermes", "Hermes Integrations", "Seafile", "Self-Hosting"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "Two pencils approach the same checklist from opposite directions."
 ---
 
 Say I’m helping out at a repair café. I ask Hermes to add an extension cord to our checklist. In the time it takes to answer, someone else updates the same Markdown file in Seafile.
@@ -58,7 +61,7 @@ Search is forgiving. I can change a search term and try again. Editing a file is
 
 In the example, say I ask Hermes to add “bring a spare extension cord” to the checklist. The assistant reads the file before preparing the new text. In the meantime, I open the same checklist in Seafile and remove a duplicate entry. If the assistant sends back the file it prepared before my edit, the duplicate can come back, and I might never notice why.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="414" align="center" alt="Hermes reads the example checklist at revision seven, a person saves revision eight, and the adapter reports a conflict before replacing the newer file." caption="The edit has a reference point. A change made after the read makes the prepared edit stale." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="414" align="center" alt="The second save is based on an old revision. The newer file stays intact." caption="The edit has a reference point. A change made after the read makes the prepared edit stale." >}}
 
 The update path checks the revision that was read. In this example, it sees that the prepared edit refers to revision seven and the file is already at revision eight. The useful response is a conflict. The next move is to read the current file and decide whether the new text still does what I wanted.
 
@@ -87,12 +90,6 @@ The first rollout stopped at the storage preflight. The check couldn’t reach s
 The successful pass exercised create, list, filename lookup, read and a revision-checked update with a synthetic file. After a process restart, I read the same file back and checked the content and revision. Those steps told me different things. The first set showed that the active integration could run the operations. The later read showed that the result was still available through a fresh process.
 
 I didn’t use a chat screenshot as the evidence for persistence. A chat reply is easy to save and can outlive a failed upload. The file read came from the system that actually owns the data. This is probably the most homelab part of the whole exercise. I got a better answer by testing one small claim at a time than by looking at one green deployment and assuming it covered everything.
-
-## What I’d keep
-
-I still like the original question. Give Hermes something small to do, let it ask one tool, and let the tool return enough evidence to answer it. The complicated bits turned up as soon as I wanted to change something and had to handle the possibility that the world had moved on in between.
-
-If I connect another file app, I’d start with the same split. Find gives me a name. Read gets the selected file and the information I need to refer to that version. Update has a starting point and returns evidence about the final state. It sounds very obvious once I’ve written it down. Most of my work on this was discovering what happens when I skip one of those sentences.
 
 - [Hermes Agent source and docs](https://github.com/NousResearch/hermes-agent)
 - [Seafile source](https://github.com/haiwen/seafile)

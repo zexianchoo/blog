@@ -7,6 +7,9 @@ description: "Asking Homebox where something lives, then trying to get it into t
 tags: ["Hermes", "Hermes Integrations", "Homebox", "Self-Hosting"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A pleated filter emerges from a box between storage drawers."
 ---
 
 I know I bought the spare thing. I have no idea where I put it.
@@ -41,7 +44,7 @@ Now suppose I send Hermes a photo of the pretend filter box. The picture provide
 
 I split media intake into extraction and review. The preview can suggest an item name and carry notes about what it saw. If the print is too blurry, I want that uncertainty to survive as an incomplete field. The temptation in a nice-looking demo is to make every card feel filled out. A blank field is much easier to correct than a confident transcription that happens to be wrong.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="382" align="center" alt="A fictional Homebox photo yields evidence and a proposed item. A review can change or discard the draft before any separate save." caption="Image evidence is enough to propose an item. It takes another decision to add it to the inventory." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="382" align="center" alt="A photo supplies a candidate name. A person still has to review the location and save." caption="Image evidence is enough to propose an item. It takes another decision to add it to the inventory." >}}
 
 Video makes this more obvious. The camera can pass the same object twice, stop on a label, and then point at a dark shelf. Three frames with the filter in them are still evidence of one visible box. I tested photos and walkthroughs with synthetic material so I could check that they produced the expected drafts. I also tested a photo that was just part of an ordinary chat. That control mattered. Sending a photo and asking for inventory intake need to remain two different things.
 
@@ -83,8 +86,6 @@ I don’t need to write anything to tell whether the routing is working. A recog
 A failed conversion, a missing location and an unavailable inventory are also useful distinctions. I can retry a failed conversion with a clearer image. I can fill in a missing location. I can repair or wait for an unavailable search. Which response I want depends on the result of the specific operation.
 
 I checked the running lookup and used isolated examples to exercise media routing and the draft response. The controlled media tests could distinguish the ordinary photo from an explicitly requested inventory preview and check the output. I keep that evidence separate from claims about creating items. There are also intake paths at different stages of release. I’d use the app’s actual record or a fixture result to verify each write path on its own.
-
-The integration made me think much more about the moment when evidence becomes state. A location returned by Homebox is a statement about what’s currently recorded. A photo or a receipt can be good evidence for a new record. I still want to be able to tell which one I’m looking at. As much fun as it is to make a bot that recognizes the filter box, the sensible version is a bot that recognizes the box, asks about the missing location, and leaves me with a record I can find later.
 
 - [Homebox source](https://github.com/sysadminsmedia/homebox)
 - [Hermes Agent source and docs](https://github.com/NousResearch/hermes-agent)

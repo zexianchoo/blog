@@ -6,6 +6,9 @@ description: "Adapting an auto-title plugin for Jcode, tracking a pane back to i
 tags: ["Jcode", "Herdr", "JavaScript"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "A pointer selects among terminal tabs marked with sound, display and Bluetooth icons."
 ---
 
 I’d like to say I keep one terminal tab open per project. I have multiple tabs open for the same project, running the same program, in the same directory.

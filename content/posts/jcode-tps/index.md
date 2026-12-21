@@ -6,6 +6,9 @@ description: "How I track output across live Jcode streams without counting old 
 tags: ["Jcode", "Rust", "Terminal"]
 author: "Sean"
 draft: false
+cover:
+  image: "cover.svg"
+  alt: "Three token streams feed a speedometer. Only one is lit."
 ---
 
 Here’s a little example. I have three Jcode sessions open.
