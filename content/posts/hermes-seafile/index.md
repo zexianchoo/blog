@@ -58,7 +58,7 @@ Search is forgiving. I can change a search term and try again. Editing a file is
 
 In the example, say I ask Hermes to add “bring a spare extension cord” to the checklist. The assistant reads the file before preparing the new text. In the meantime, I open the same checklist in Seafile and remove a duplicate entry. If the assistant sends back the file it prepared before my edit, the duplicate can come back, and I might never notice why.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="Hermes reads the example checklist at revision seven, a person saves revision eight, and the adapter reports a conflict before replacing the newer file." caption="The edit has a reference point. A change made after the read makes the prepared edit stale." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="414" align="center" alt="Hermes reads the example checklist at revision seven, a person saves revision eight, and the adapter reports a conflict before replacing the newer file." caption="The edit has a reference point. A change made after the read makes the prepared edit stale." >}}
 
 The update path checks the revision that was read. In this example, it sees that the prepared edit refers to revision seven and the file is already at revision eight. The useful response is a conflict. The next move is to read the current file and decide whether the new text still does what I wanted.
 

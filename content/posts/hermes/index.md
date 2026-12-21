@@ -24,7 +24,7 @@ I’m using **Hermes Agent**. I didn’t write the agent or the Telegram gateway
 
 Telegram is the bit I interact with on my phone. The gateway picks up the message and hands it to Hermes. For each turn, the model gets a set of tools it can call. Some are native Hermes tools. For others I run a tool server that talks to Hermes over the Model Context Protocol (MCP).
 
-{{< figure class="hermes-figure" src="infrastructure-flow.svg" width="600" height="490" align="center" alt="A message reaches the Hermes gateway, which sends an allowed request to a tool adapter. The adapter calls the source app and returns the outcome. Hermes keeps chat context while the app owns durable records." >}}
+{{< figure class="hermes-figure" src="infrastructure-flow.svg" width="640" height="440" align="center" alt="A message reaches the Hermes gateway, which sends an allowed request to a tool adapter. The adapter calls the source app and returns the outcome. Hermes keeps chat context while the app owns durable records." >}}
 
 Take the packing list. I’m making up the filenames here, but this is how I’d expect the conversation to go:
 
@@ -36,7 +36,7 @@ Take the packing list. I’m making up the filenames here, but this is how I’d
 
 There’s a pretty useful distinction between those two messages. The first one needs a filename search. The second one needs to open *one* file. If I’m trying to remember what I called a PDF, I really don’t need the contents of every PDF I own sent to a model to figure that out.
 
-{{< figure class="hermes-figure" src="request-to-result.svg" width="600" height="514" align="center" alt="Four steps in a fictional lookup. Chat asks for a packing list, Hermes chooses filename search, the tool finds packing-list.md, and Hermes replies with the filename." >}}
+{{< figure class="hermes-figure" src="request-to-result.svg" width="640" height="392" align="center" alt="Four steps in a fictional lookup. Chat asks for a packing list, Hermes chooses filename search, the tool finds packing-list.md, and Hermes replies with the filename." >}}
 
 ## How much of my NAS does a chatbot need to see?
 
@@ -44,7 +44,7 @@ Very little, as it turns out.
 
 The part I like about writing the adapter myself is that I get to decide what a search means. I can give it a particular workspace, limit how much of the directory tree it walks and have it tell me when it stopped early. If it runs out of room halfway through, “I didn’t find it in the folders I checked” is a perfectly good answer. “You don’t have a packing list” is going to have me making another packing list.
 
-{{< figure class="hermes-figure" src="tool-boundary.svg" width="600" height="456" align="center" alt="Chat passes a request to Hermes, which calls a filename lookup. The lookup can reach the example workspace. A separate workspace sits outside the tool's scope." >}}
+{{< figure class="hermes-figure" src="tool-boundary.svg" width="640" height="334" align="center" alt="Chat passes a request to Hermes, which calls a filename lookup. The lookup can reach the example workspace. A separate workspace sits outside the tool's scope." >}}
 
 I also wanted to be able to edit the file. Say I ask Hermes to add a charger to the list. While it’s working, I open Seafile on my laptop and add a travel adapter. If Hermes uploads its copy of the list over mine, I’m going on holiday with a charger I can’t plug in.
 

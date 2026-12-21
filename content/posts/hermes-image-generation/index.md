@@ -23,7 +23,7 @@ If I ask for “a little red sailboat on a foggy lake,” the prompt can give th
 
 I think of this as a request to make a file. The response can describe the goal and perhaps say it’s making progress, but it needs pixels at the end. “I made you a lovely sailboat picture” is a very friendly sentence. If the image failed to reach me, I bought a sentence with no sailboat.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A fictional sailboat prompt passes through Hermes tool selection, generation and Telegram photo delivery." caption="The request is complete when it produces an image attachment I can open from the chat." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="364" align="center" alt="A fictional sailboat prompt passes through Hermes tool selection, generation and Telegram photo delivery." caption="The request is complete when it produces an image attachment I can open from the chat." >}}
 
 One detail I like about this example is that I can test it without agreeing that the picture looks great. A generated image can be a mediocre red sailboat and still show that the integration worked. Evaluating the picture’s composition, or whether the model followed the prompt exactly, is a separate question I can answer once the file actually arrives.
 

@@ -1,53 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="496" viewBox="0 0 600 496" role="img" aria-labelledby="title description">
-<title id="title">Home Assistant reading freshness</title>
-<desc id="description">A recently fetched result may contain an old measurement.</desc>
-<style>
-svg{--paper:#f1eef7;--line:#684797;--card:#fff;--last:#e9def6;--outline:#c8bad9;--ink:#221936;--muted:#544867;--glow:#71c7ff}
-text{font-family:system-ui,sans-serif;fill:var(--ink)}
-.head{font-size:30px;font-weight:700;letter-spacing:-.5px}
-.detail{font-size:23px;font-weight:520;fill:var(--muted)}
-.step{font-size:25px;font-weight:720;fill:var(--line)}
-.card{fill:var(--card);stroke:var(--outline);stroke-width:1.5}
-.last{fill:var(--last);stroke:var(--line);stroke-opacity:.6;stroke-width:1.5}
-@media(prefers-color-scheme:dark){
-svg{--paper:#1d192b;--line:#d6bafd;--card:#2d263e;--last:#3b2f58;--outline:#62557c;--ink:#faf5ff;--muted:#dbd0eb}
-}
-</style>
-<defs>
-  <clipPath id="panel"><rect x="1" y="1" width="598" height="494" rx="26"/></clipPath>
-  <radialGradient id="wash" cx="1" cy="0" r="1">
-    <stop stop-color="var(--glow)" stop-opacity=".44"/>
-    <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
-  </radialGradient>
-  <pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse">
-    <circle cx="2" cy="2" r="1.2" fill="var(--line)" opacity=".18"/>
-  </pattern>
-</defs>
-<g clip-path="url(#panel)">
-  <path d="M0 0h600v496H0z" fill="var(--paper)"/>
-  <path d="M0 0h600v496H0z" fill="url(#wash)"/>
-  <path d="M382 0h218v496H382z" fill="url(#dots)"/>
-</g>
-<rect x="1" y="1" width="598" height="494" rx="26" fill="none" stroke="var(--outline)" stroke-width="2"/>
-<path d="M66 71v354m-6-310 6 8 6-8m-12 118 6 8 6-8m-12 118 6 8 6-8" fill="none" stroke="var(--line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<rect class="card" x="105" y="28" width="462" height="86" rx="14"/>
-<circle class="card" cx="66" cy="71" r="22"/>
-<text class="step" x="66" y="80" text-anchor="middle">1</text>
-<text class="head" x="126" y="63">Ask about a sensor</text>
-<text class="detail" x="126" y="96">Check the example room</text>
-<rect class="card" x="105" y="146" width="462" height="86" rx="14"/>
-<circle class="card" cx="66" cy="189" r="22"/>
-<text class="step" x="66" y="198" text-anchor="middle">2</text>
-<text class="head" x="126" y="181">Read the source state</text>
-<text class="detail" x="126" y="214">The saved value is 21 °C</text>
-<rect class="card" x="105" y="264" width="462" height="86" rx="14"/>
-<circle class="card" cx="66" cy="307" r="22"/>
-<text class="step" x="66" y="316" text-anchor="middle">3</text>
-<text class="head" x="126" y="299">Check its timestamp</text>
-<text class="detail" x="126" y="332">The measurement is too old</text>
-<rect class="last" x="105" y="382" width="462" height="86" rx="14"/>
-<circle class="last" cx="66" cy="425" r="22"/>
-<text class="step" x="66" y="434" text-anchor="middle">4</text>
-<text class="head" x="126" y="417">Report stale data</text>
-<text class="detail" x="126" y="450">The current reading is unknown</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="327" viewBox="0 0 640 327" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">Two clocks, one sensor</title>
+<desc id="desc">Reading a cached value today does not change the time it was measured.</desc>
+<rect x="0" y="0" width="640" height="327" rx="22" fill="#101d29" />
+<rect x="28" y="26" width="7" height="28" rx="3" fill="#67e6c0" />
+<text x="50" y="49" text-anchor="start" font-size="26" font-weight="750" fill="#f6f4e9">Two clocks, one sensor</text>
+<text x="165" y="106" text-anchor="middle" font-size="23" font-weight="600" fill="#b8ccd3">Yesterday</text>
+<text x="165" y="195" text-anchor="middle" font-size="73" font-weight="600" fill="#99c5ff">21 °C</text>
+<circle cx="165" cy="228" r="9" fill="#99c5ff"/>
+<text x="475" y="106" text-anchor="middle" font-size="23" font-weight="600" fill="#b8ccd3">Now</text>
+<text x="475" y="195" text-anchor="middle" font-size="73" font-weight="600" fill="#ffce73">?</text>
+<circle cx="475" cy="228" r="9" fill="#ffce73"/>
+<path d="M180 228H458" fill="none" stroke="#b8ccd3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 10"/>
+<text x="165" y="276" text-anchor="middle" font-size="23" font-weight="600" fill="#f6f4e9">Last reading</text>
+<text x="475" y="276" text-anchor="middle" font-size="23" font-weight="600" fill="#f6f4e9">Current value</text>
 </svg>

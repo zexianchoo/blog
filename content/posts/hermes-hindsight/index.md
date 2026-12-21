@@ -29,7 +29,7 @@ A person can call the same thing a sign, a poster, a placard, or the thing we’
 
 Ranked recall gives me a better way to find candidates. I can judge more than the presence of the exact word. I still need to inspect what got returned. A highly ranked memory is evidence that the system found something relevant. It cannot decide whether *Fixing Club* was a rejected draft or the actual decision. Dates and source text still matter.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A question about a sign retrieves two eligible fictional memories. The assistant uses the later confirmed decision and cites its date." caption="Relevance finds candidates. A dated, attributable decision gives me a reason to trust the answer." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="346" align="center" alt="A question about a sign retrieves two eligible fictional memories. The assistant uses the later confirmed decision and cites its date." caption="Relevance finds candidates. A dated, attributable decision gives me a reason to trust the answer." >}}
 
 A useful answer from the example might say, “The later workshop note says to use *Repair Lab* on the sign.” I can see where the answer came from and why it may differ from an earlier recollection. If the source is ambiguous, I’d rather see the two possibilities than have the assistant blend them into a name neither note mentioned.
 

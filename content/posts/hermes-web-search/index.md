@@ -23,7 +23,7 @@ For this example, I want the Python standard library reference. I want to land a
 
 Search gives the assistant a way to find candidates. Fetching or opening a page gives it a second way to verify what one candidate actually contains. If the request is to find a page, I don’t necessarily need the assistant to fetch every plausible result. If the request is to explain how the API behaves, I’d rather have it inspect the cited reference before writing the explanation.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A request for official Python documentation leads to a public search, a check of the selected source, and a reply with the exact reference." caption="A search hit identifies a candidate. The official page establishes whether it’s the reference I meant." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="366" align="center" alt="A request for official Python documentation leads to a public search, a check of the selected source, and a reply with the exact reference." caption="A search hit identifies a candidate. The official page establishes whether it’s the reference I meant." >}}
 
 I’m fairly happy with a reply that gives me a useful link and one sentence about why it fits. Especially on a phone, there’s a big gap between getting the link I asked for and getting three paragraphs before I can look for it myself. The difficult part of this feature lives mostly behind that short response.
 

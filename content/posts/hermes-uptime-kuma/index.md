@@ -40,7 +40,7 @@ There’s also no magic in the name of a monitor. The fact that *Workshop Pages*
 
 For overnight history, I want the observations in order. Suppose the example service failed a check at 01:30, failed again at 01:35, and passed at 01:40. I can say the first observed failure was at 01:30 and the first observed recovery was at 01:40. Those are check times. The service could have actually gone down between the previous passing check and 01:30.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="An overnight monitor history shows a last passing check, an interval with failed checks, and a later passing check that confirms recovery." caption="Report the time of the observed failures and recovery. The interval between checks remains an estimate." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="338" align="center" alt="An overnight monitor history shows a last passing check, an interval with failed checks, and a later passing check that confirms recovery." caption="Report the time of the observed failures and recovery. The interval between checks remains an estimate." >}}
 
 If I want to know how long the outage lasted, the difference is important. The observations give me a range and a confidence level. An assistant can put that in one sentence. I’d rather have “first failed check at 01:30, healthy again by 01:40” than an exact-sounding ten-minute outage when the checks don’t support that precision.
 

@@ -41,7 +41,7 @@ Now suppose I send Hermes a photo of the pretend filter box. The picture provide
 
 I split media intake into extraction and review. The preview can suggest an item name and carry notes about what it saw. If the print is too blurry, I want that uncertainty to survive as an incomplete field. The temptation in a nice-looking demo is to make every card feel filled out. A blank field is much easier to correct than a confident transcription that happens to be wrong.
 
-{{< figure class="hermes-figure" src="integration-flow.svg" width="600" height="496" align="center" alt="A fictional Homebox photo yields evidence and a proposed item. A review can change or discard the draft before any separate save." caption="Image evidence is enough to propose an item. It takes another decision to add it to the inventory." >}}
+{{< figure class="hermes-figure" src="integration-flow.svg" width="640" height="382" align="center" alt="A fictional Homebox photo yields evidence and a proposed item. A review can change or discard the draft before any separate save." caption="Image evidence is enough to propose an item. It takes another decision to add it to the inventory." >}}
 
 Video makes this more obvious. The camera can pass the same object twice, stop on a label, and then point at a dark shelf. Three frames with the filter in them are still evidence of one visible box. I tested photos and walkthroughs with synthetic material so I could check that they produced the expected drafts. I also tested a photo that was just part of an ordinary chat. That control mattered. Sending a photo and asking for inventory intake need to remain two different things.
 
