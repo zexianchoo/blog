@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="362" viewBox="0 0 640 362" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">A snapshot across three sessions</title>
+<desc id="desc">Only the top stream is generating at the sampling line. Idle and tool time contribute zero.</desc>
+<rect x="0" y="0" width="640" height="362" rx="22" fill="#101d29" />
+<rect x="28" y="26" width="7" height="28" rx="3" fill="#67e6c0" />
+<text x="50" y="49" text-anchor="start" font-size="26" font-weight="750" fill="#f6f4e9">A snapshot across three sessions</text>
+<text x="26" y="123" text-anchor="start" font-size="22" font-weight="600" fill="#f6f4e9">Writing Rust</text>
+<rect x="208" y="96" width="365" height="38" rx="6" fill="#203544" />
+<rect x="208" y="96" width="370" height="38" rx="6" fill="#67e6c0" />
+<text x="597" y="123" text-anchor="middle" font-size="22" font-weight="600" fill="#f6f4e9">35</text>
+<text x="26" y="189" text-anchor="start" font-size="22" font-weight="600" fill="#f6f4e9">Idle</text>
+<rect x="208" y="162" width="365" height="38" rx="6" fill="#203544" />
+<rect x="208" y="162" width="110" height="38" rx="6" fill="#99c5ff" />
+<text x="597" y="189" text-anchor="middle" font-size="22" font-weight="600" fill="#f6f4e9">0</text>
+<text x="26" y="255" text-anchor="start" font-size="22" font-weight="600" fill="#f6f4e9">Running tests</text>
+<rect x="208" y="228" width="365" height="38" rx="6" fill="#203544" />
+<rect x="208" y="228" width="179" height="38" rx="6" fill="#ffce73" />
+<text x="597" y="255" text-anchor="middle" font-size="22" font-weight="600" fill="#f6f4e9">0</text>
+<path d="M480 76V280" fill="none" stroke="#f6f4e9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 6"/>
+<text x="480" y="322" text-anchor="middle" font-size="26" font-weight="600" fill="#67e6c0">35 tokens/s</text>
+<text x="27" y="322" text-anchor="start" font-size="23" font-weight="600" fill="#b8ccd3">Combined rate</text>
+</svg>
