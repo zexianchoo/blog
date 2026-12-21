@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(26)">
+<circle cx="3" cy="3" r="1.45" fill="#30224d" opacity=".42"/>
+</pattern>
+<filter id="grain">
+<feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/>
+<feColorMatrix type="saturate" values="0"/>
+</filter>
+</defs>
+<rect fill="#a894d8" x="0" y="0" width="900" height="400" rx="0"/>
+<g transform="translate(-59 -29)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(187 -29)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(433 -29)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(679 -29)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(-59 125)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(187 125)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(433 125)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(679 125)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(-59 279)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(187 279)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(433 279)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="translate(679 279)">
+<rect fill="#6c50a0" x="0" y="0" width="216" height="104" rx="26"/>
+<path fill="#6c50a0" d="M142 92L190 134V92Z" />
+<rect fill="url(#dots)" x="0" y="0" width="216" height="104" rx="26"/>
+<ellipse fill="#a894d8" cx="72" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="108" cy="52" rx="8" ry="8"/>
+<ellipse fill="#a894d8" cx="144" cy="52" rx="8" ry="8"/>
+</g>
+<g transform="rotate(-7 450 200)">
+<rect fill="#30224d" x="251" y="86" width="418" height="227" rx="52"/>
+<path fill="#30224d" d="M290 265V368L414 288Z" />
+<rect fill="#fff2cd" x="235" y="68" width="418" height="227" rx="52"/>
+<path fill="#fff2cd" d="M274 251V350L398 270Z" />
+<ellipse fill="#fdc748" cx="444" cy="181" rx="99" ry="99"/>
+<g transform="rotate(45 444 181)">
+<rect fill="#30224d" x="426" y="151" width="36" height="117" rx="16"/>
+<ellipse fill="#30224d" cx="444" cy="135" rx="46" ry="46"/>
+<path fill="#fdc748" d="M423 79V137L444 150 465 137V79Z" />
+<ellipse fill="#fff2cd" cx="444" cy="248" rx="7" ry="7"/>
+</g>
+<g transform="translate(305 159) scale(3)">
+<path fill="#ff6b48" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+<g transform="translate(574 203) scale(2)">
+<path fill="#ff6b48" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+</g>
+<rect width="900" height="400" filter="url(#grain)" opacity=".19" style="mix-blend-mode:soft-light"/>
+</svg>

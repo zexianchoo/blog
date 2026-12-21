@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(26)">
+<circle cx="3" cy="3" r="1.45" fill="#101b32" opacity=".42"/>
+</pattern>
+<filter id="grain">
+<feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/>
+<feColorMatrix type="saturate" values="0"/>
+</filter>
+</defs>
+<rect fill="#193655" x="0" y="0" width="900" height="400" rx="0"/>
+<ellipse fill="#69caca" cx="355" cy="211" rx="178" ry="178"/>
+<ellipse fill="url(#dots)" cx="369" cy="216" rx="175" ry="175"/>
+<path fill="#101b32" d="M140 206L355 33 570 206H521V364H189V206Z" />
+<rect fill="#fff0cc" x="319" y="89" width="72" height="202" rx="36"/>
+<ellipse fill="#fff0cc" cx="355" cy="283" rx="60" ry="60"/>
+<rect fill="#ff6846" x="343" y="164" width="24" height="128" rx="12"/>
+<ellipse fill="#ff6846" cx="355" cy="283" rx="39" ry="39"/>
+<rect fill="#fff0cc" x="405" y="121" width="30" height="6" rx="3"/>
+<rect fill="#fff0cc" x="405" y="144" width="17" height="6" rx="3"/>
+<rect fill="#fff0cc" x="405" y="167" width="30" height="6" rx="3"/>
+<rect fill="#fff0cc" x="405" y="190" width="17" height="6" rx="3"/>
+<rect fill="#fff0cc" x="405" y="213" width="30" height="6" rx="3"/>
+<rect fill="#fff0cc" x="405" y="236" width="17" height="6" rx="3"/>
+<path fill="none" d="M511 301C600 301 523 183 604 183M753 183C895 183 761 344 927 344" stroke="#fff0cc" stroke-width="15"/>
+<rect fill="#ff6846" x="586" y="143" width="53" height="80" rx="14"/>
+<rect fill="#fff0cc" x="636" y="156" width="31" height="12" rx="5"/>
+<rect fill="#fff0cc" x="636" y="198" width="31" height="12" rx="5"/>
+<rect fill="#69caca" x="713" y="143" width="57" height="80" rx="12"/>
+<path fill="none" d="M681 118l-8-39M708 120l18-31M688 248l8 38M661 244l-20 32" stroke="#efad38" stroke-width="7"/>
+<g transform="translate(118 92) scale(1.4)">
+<path fill="#fff0cc" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+<rect width="900" height="400" filter="url(#grain)" opacity=".19" style="mix-blend-mode:soft-light"/>
+</svg>

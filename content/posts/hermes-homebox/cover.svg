@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(26)">
+<circle cx="3" cy="3" r="1.45" fill="#302639" opacity=".42"/>
+</pattern>
+<filter id="grain">
+<feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/>
+<feColorMatrix type="saturate" values="0"/>
+</filter>
+</defs>
+<rect fill="#ed935e" x="0" y="0" width="900" height="400" rx="0"/>
+<rect fill="url(#dots)" x="0" y="0" width="900" height="400" rx="0"/>
+<g transform="translate(-67 0)">
+<rect fill="#302639" x="0" y="-22" width="260" height="143" rx="9"/>
+<rect fill="#007c79" x="6" y="-18" width="248" height="126" rx="8"/>
+<rect fill="#95ceab" x="65" y="15" width="130" height="54" rx="6"/>
+<rect fill="#302639" x="85" y="30" width="90" height="19" rx="9"/>
+<rect fill="#302639" x="0" y="131" width="260" height="143" rx="9"/>
+<rect fill="#007c79" x="6" y="135" width="248" height="126" rx="8"/>
+<rect fill="#95ceab" x="65" y="168" width="130" height="54" rx="6"/>
+<rect fill="#302639" x="85" y="183" width="90" height="19" rx="9"/>
+<rect fill="#302639" x="0" y="284" width="260" height="143" rx="9"/>
+<rect fill="#007c79" x="6" y="288" width="248" height="126" rx="8"/>
+<rect fill="#95ceab" x="65" y="321" width="130" height="54" rx="6"/>
+<rect fill="#302639" x="85" y="336" width="90" height="19" rx="9"/>
+</g>
+<g transform="translate(707 0)">
+<rect fill="#302639" x="0" y="-22" width="260" height="143" rx="9"/>
+<rect fill="#007c79" x="6" y="-18" width="248" height="126" rx="8"/>
+<rect fill="#95ceab" x="65" y="15" width="130" height="54" rx="6"/>
+<rect fill="#302639" x="85" y="30" width="90" height="19" rx="9"/>
+<rect fill="#302639" x="0" y="131" width="260" height="143" rx="9"/>
+<rect fill="#007c79" x="6" y="135" width="248" height="126" rx="8"/>
+<rect fill="#95ceab" x="65" y="168" width="130" height="54" rx="6"/>
+<rect fill="#302639" x="85" y="183" width="90" height="19" rx="9"/>
+<rect fill="#302639" x="0" y="284" width="260" height="143" rx="9"/>
+<rect fill="#007c79" x="6" y="288" width="248" height="126" rx="8"/>
+<rect fill="#95ceab" x="65" y="321" width="130" height="54" rx="6"/>
+<rect fill="#302639" x="85" y="336" width="90" height="19" rx="9"/>
+</g>
+<ellipse fill="#302639" cx="450" cy="364" rx="255" ry="21"/>
+<path fill="#302639" d="M238 219L317 128H586L662 219V356H238Z" />
+<g transform="rotate(-12 450 156)">
+<rect fill="#007c79" x="343" y="57" width="214" height="186" rx="0"/>
+<rect fill="#fff1ca" x="349" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="363" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="377" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="391" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="405" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="419" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="433" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="447" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="461" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="475" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="489" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="503" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="517" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="531" y="67" width="8" height="177" rx="4"/>
+<rect fill="#fff1ca" x="545" y="67" width="8" height="177" rx="4"/>
+<ellipse fill="#95ceab" cx="450" cy="61" rx="107" ry="32"/>
+<ellipse fill="#302639" cx="450" cy="61" rx="76" ry="21"/>
+<ellipse fill="#007c79" cx="450" cy="69" rx="59" ry="12"/>
+</g>
+<path fill="#faae36" d="M238 219H662V355H238Z" />
+<path fill="url(#dots)" d="M238 219H662V255H238Z" />
+<path fill="#fff1ca" d="M238 219L189 139H296L326 219ZM662 219L711 139H604L574 219Z" />
+<rect fill="#302639" x="381" y="265" width="138" height="38" rx="19"/>
+<rect fill="#ed935e" x="394" y="275" width="112" height="18" rx="9"/>
+<g transform="translate(278 72) scale(2.3)">
+<path fill="#fff1ca" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+<g transform="translate(596 102) scale(1.4)">
+<path fill="#fff1ca" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+<rect width="900" height="400" filter="url(#grain)" opacity=".19" style="mix-blend-mode:soft-light"/>
+</svg>

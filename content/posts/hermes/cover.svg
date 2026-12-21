@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(26)">
+<circle cx="3" cy="3" r="1.45" fill="#142339" opacity=".42"/>
+</pattern>
+<filter id="grain">
+<feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/>
+<feColorMatrix type="saturate" values="0"/>
+</filter>
+</defs>
+<rect fill="#f6be42" x="0" y="0" width="900" height="400" rx="0"/>
+<ellipse fill="url(#dots)" cx="450" cy="210" rx="205" ry="205"/>
+<path fill="none" d="M-20 282C330 444 280 80 156 190S408 298 493 215" stroke-dasharray="10 13" stroke="#142339" stroke-width="4"/>
+<path fill="#142339" d="M541 367V212L691 84 841 212V367Z" />
+<path fill="#f55b39" d="M507 209L691 49 875 209 851 230 691 92 531 230Z" />
+<rect fill="#238b89" x="601" y="193" width="179" height="44" rx="6"/>
+<ellipse fill="#fff4cd" cx="626" cy="215" rx="7" ry="7"/>
+<rect fill="#142339" x="661" y="210" width="95" height="10" rx="4"/>
+<rect fill="#238b89" x="601" y="247" width="179" height="44" rx="6"/>
+<ellipse fill="#fff4cd" cx="626" cy="269" rx="7" ry="7"/>
+<rect fill="#142339" x="661" y="264" width="95" height="10" rx="4"/>
+<rect fill="#238b89" x="601" y="301" width="179" height="44" rx="6"/>
+<ellipse fill="#fff4cd" cx="626" cy="323" rx="7" ry="7"/>
+<rect fill="#142339" x="661" y="318" width="95" height="10" rx="4"/>
+<path fill="#142339" d="M191 145L594 52 363 320 333 216Z" />
+<path fill="#fff4cd" d="M168 132L588 41 360 298 337 199Z" />
+<path fill="#238b89" d="M337 199L588 41 278 175 290 272Z" />
+<path fill="#142339" d="M290 272L337 199 347 239Z" />
+<g transform="translate(117 87) scale(2.6)">
+<path fill="#fff4cd" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+<g transform="translate(486 306) scale(1.8)">
+<path fill="#fff4cd" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" />
+</g>
+<rect width="900" height="400" filter="url(#grain)" opacity=".19" style="mix-blend-mode:soft-light"/>
+</svg>
