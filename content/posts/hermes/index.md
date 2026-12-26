@@ -1,10 +1,10 @@
 ---
-title: "How I wired Hermes into my homelab"
+title: "From Telegram to Seafile: tracing a Hermes tool call"
 date: 2026-11-29
 lastmod: 2026-12-21
 weight: 1
-summary: "I wanted Telegram to find a file for me. My first deployment couldn’t even reach the file server."
-description: "A trip from Telegram to Seafile, with a detour through my Kubernetes cluster to figure out why the first rollout failed."
+summary: "I traced a file lookup through the Hermes gateway, a native plugin and a Unix socket to find out what my Kubernetes rollout had actually verified."
+description: "A walkthrough of tool discovery, process isolation, storage readiness and restart tests for my Hermes deployment."
 tags: ["Hermes", "Hermes Integrations", "Self-Hosting", "APIs"]
 author: "Sean"
 draft: false
@@ -13,76 +13,78 @@ cover:
   alt: "A paper plane follows a looping path toward a house filled with servers."
 ---
 
-I have a perfectly good file browser. I also have a habit of giving a file a very sensible name and then, a few weeks later, coming up with an entirely different sensible name for the same file.
+The first time I deployed my Seafile integration, the storage check failed before Hermes could look up a single file. I could open Seafile from my laptop. Telegram could still deliver a message to the bot. Neither request took the route that had just failed.
 
-So I wanted to text my bot something like “what did I call that packing list?” and have it go look in Seafile for me.
+The request I cared about was much smaller than the deployment: *find the packing list*. Following that one lookup turned out to be the most useful way to explain [my homelab](/posts/homelab-migration-2026/).
 
-The first time I tried rolling out the Seafile integration, it failed before I got to ask the question. The thing I’d deployed to look for files couldn’t reach my file server.
+## Which process makes the HTTP request?
 
-Excellent start lol.
-
-## What’s actually running?
-
-I’m using **Hermes Agent**. I didn’t write the agent or the Telegram gateway. What I’ve been building is the plumbing between Hermes and the stuff I already run in [my homelab](/posts/homelab-migration-2026/).
-
-Telegram is the bit I interact with on my phone. The gateway picks up the message and hands it to Hermes. For each turn, the model gets a set of tools it can call. Some are native Hermes tools. For others I run a tool server that talks to Hermes over the Model Context Protocol (MCP).
+I use Hermes Agent for the conversation and its Telegram gateway for the message transport. Some of my integrations run as Model Context Protocol (MCP) servers. For Seafile I used a **native Hermes plugin** and a separate storage process. The plugin registers tools in the gateway. The storage process is the only part of this pair that gets the Seafile credential.
 
 {{< figure class="hermes-figure" src="infrastructure-flow-d344bf5b.svg" width="640" height="440" align="center" alt="Hermes handles the conversation. An adapter reads the durable file in Seafile." >}}
 
-Take the packing list. I’m making up the filenames here, but this is how I’d expect the conversation to go:
+The two processes share a Unix domain socket. A tool call turns into one JSON request on a stream. The plugin writes the request, shuts down the write half of the connection and keeps the read half open for the reply. That half-close matters: the adapter reads until EOF to decide when it has a complete request. A single `recv()` might return half a JSON string.
 
-> **Me:** What did I call that packing list?
->
-> **Hermes:** I found `packing-list.md` and `packing-list-old.md`.
->
-> **Me:** What’s in the first one?
+Here’s an example of what crosses the socket when the model selects `seafile_find_files` with the query `packing`:
 
-There’s a pretty useful distinction between those two messages. The first one needs a filename search. The second one needs to open *one* file. If I’m trying to remember what I called a PDF, I really don’t need the contents of every PDF I own sent to a model to figure that out.
+```json
+{"operation":"find_files","arguments":{"query":"packing"}}
+```
+
+The operation name loses the `seafile_` prefix at the plugin boundary. The library, origin and credential never appear in the arguments. Here’s a possible reply for a made-up workspace:
+
+```json
+{
+  "ok": true,
+  "entries": [
+    {"path": "Trips/packing-list.md", "type": "file", "size": 287}
+  ],
+  "partial": false
+}
+```
+
+I can answer “what did I call it?” from that result. Answering “what’s in it?” takes another call, `seafile_read_file`, with the exact path. The first request moves directory metadata. The second one downloads the selected file.
 
 {{< figure class="hermes-figure" src="request-to-result-09ad1a29.svg" width="640" height="392" align="center" alt="The question becomes a filename search. The result travels back to the chat." >}}
 
-## How much of my NAS does a chatbot need to see?
+## Deciding which tools exist for a turn
 
-Very little, as it turns out.
+There are five operations: list, find, read, create and update. A tool description tells the model when to pick one. The handler still has to decide whether it should run.
 
-The part I like about writing the adapter myself is that I get to decide what a search means. I can give it a particular workspace, limit how much of the directory tree it walks and have it tell me when it stopped early. If it runs out of room halfway through, “I didn’t find it in the folders I checked” is a perfectly good answer. “You don’t have a packing list” is going to have me making another packing list.
+A scheduled reminder is a useful counterexample. I can schedule a message for delivery to my own Telegram chat. That gives the job a valid destination, but it doesn't mean I just sent a message asking to open a file.
+
+The plugin checks the current message and session context during discovery and again at invocation. There’s a caching detail here that I’d missed at first glance: the registry can cache both an availability decision and the assembled list of schemas. Recomputing one doesn’t help if the next turn gets the previous list. The plugin opts out of caching the check and expires the schema verdict immediately. On a rejected invocation the handler returns `owner_turn_required` before opening a socket.
+
+I can check that last property by counting requests on a fixture socket. An apologetic answer in Telegram tells me nothing about whether a file was opened first.
+
+## Why the adapter has its own readiness check
+
+Before it starts listening, the adapter asks Seafile for the repository identity and compares it with the configured library ID. It then lists the workspace root non-recursively and checks that it has read/write permission. A perfectly healthy HTTP server can fail either check.
 
 {{< figure class="hermes-figure" src="tool-boundary-060f2a68.svg" width="640" height="334" align="center" alt="Only the selected workspace is available to the filename search." >}}
 
-I also wanted to be able to edit the file. Say I ask Hermes to add a charger to the list. While it’s working, I open Seafile on my laptop and add a travel adapter. If Hermes uploads its copy of the list over mine, I’m going on holiday with a charger I can’t plug in.
+The plugin only accepts paths relative to that workspace. The adapter checks the arguments again, builds a path under the configured root and calls Seafile over HTTPS. For a lookup it walks directory listings. For an edit it needs a revision and the replacement bytes. I wrote up [the race between the revision check and the upload](/posts/hermes-seafile/) separately.
 
-That’s why the [Seafile integration](/posts/hermes-seafile/) keeps the revision it read. If the file has changed by the time the edit goes back, the write can stop there. I’d much rather have the bot ask me about an edit than find out what went missing when I unpack.
+In Kubernetes the storage check needs to run where the adapter will run. I reverted the first rollout, corrected the connectivity problem and reran the preflight. The failure established that the adapter couldn't reach storage from that environment. It didn't establish which model would pick the right tool.
 
-## Back to the deployment that didn’t work
+## Four checks I keep separate
 
-I run this on Kubernetes and use Argo CD to apply changes from Git. The Seafile rollout had a preflight check for storage connectivity. It failed from the environment where the integration was supposed to run. Opening Seafile from my laptop would’ve been a spectacularly useless way of proving otherwise.
+| Question | What I inspect |
+| --- | --- |
+| Did I roll out the intended code? | I compare the rendered Argo CD manifest with the running image digests, including the init container that installs plugin code. I check which copy the gateway loaded. |
+| Could this turn call the tool? | I look at the schemas presented for that turn. A healthy Telegram connection can coexist with a missing tool, as I found with [image generation](/posts/hermes-image-generation/). |
+| Did the adapter perform the operation? | I follow the tool name and arguments to the socket and check the structured result against a disposable file. |
+| Did the change persist? | I start a fresh process, read the same path and compare both the bytes and the revision returned by the update. |
 
-I reverted the rollout, fixed the connection and ran the check again. Once it passed, I used a disposable file to exercise the whole thing:
+For the isolated storage test, I used Hermes 0.23.4 and Seafile CE 13.0.28. The fixture passed synthetic Telegram messages through the gateway and selected the tools by name. It created a file, found it, read it and updated it. After restarting Seafile with its volume intact, a fresh adapter and gateway read back the same revision and contents.
 
-1. Create the file and list the directory it’s in.
-2. Find it by name, then read it and keep the revision.
-3. Update it against that revision and check the result.
-4. Restart the process. Read the file again and compare the contents **and** the revision with the ones from the update.
+That test deliberately took model selection out of the equation. A later conversational fixture hit a timeout on the first list operation. I can claim the storage round trip worked in the first fixture. I can’t use that result to claim the later build answered a free-form follow-up.
 
-That last read was my favourite part of the test. I could throw away the process that had done all the work and still get the edited file back from Seafile.
-
-It also explains why I’m careful about what I mean by “rollback”. I can put the previous gateway image back. If the new version already wrote a file, congratulations, I now have the old gateway and the new file.
-
-## Which version of the tool did I just test?
-
-This got a bit more interesting once I had a few integrations sharing a gateway. I can change one tool in its own directory, build it separately and still have to restart the process that’s handling my Telegram messages to pick it up.
-
-There’s another wrinkle. A startup container can install the tool code that the gateway loads. I can look at the running gateway’s image digest, compare it with the one I expected and be completely right about the gateway while knowing absolutely nothing about which copy of my tool got installed.
-
-So when I’m checking a release I look at the rendered Kubernetes manifest, compare the running images with the digests I meant to deploy, then check where the loaded tool came from. After that I still want to make a request that actually uses it.
-
-I ran into a good example of why with [image generation](/posts/hermes-image-generation/). Telegram worked. Hermes could reply. The image tool wasn’t available for the turn. I could’ve spent the afternoon debugging an image generator that hadn’t been asked to generate anything.
+There’s a practical consequence when I roll back. Argo CD can put the previous gateway back. The file I wrote through the new one is still in Seafile. That’s why I use a disposable path for the test.
 
 ## The integration series
 
-The funny thing about getting the file lookup working is how quickly I went from “what did I call that list?” to “can I just send a voice note and have it show up in TodoChoo?”
-
-I wrote up the individual builds below. If you want to follow that voice note, start with [getting the audio out of Telegram](/posts/hermes-telegram-voice/) and then [figuring out what ‘tomorrow’ means to TodoChoo](/posts/hermes-todochoo/). If you’re here because you also have three copies of `packing-list-final.md`, start with Seafile :)
+For the path from a voice note to a task, read the Telegram and TodoChoo posts together. If you’re debugging an apparently successful write, start with Seafile.
 
 - [Seafile file lookup and safe saves](/posts/hermes-seafile/)
 - [TodoChoo task capture and local dates](/posts/hermes-todochoo/)

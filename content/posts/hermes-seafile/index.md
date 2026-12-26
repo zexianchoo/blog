@@ -1,9 +1,9 @@
 ---
-title: "Two people, one Markdown file"
+title: "What a Seafile revision check can and can’t prevent"
 date: 2026-11-29
 lastmod: 2026-12-21
-summary: "What happens when I edit a Seafile checklist while Hermes is still working on it?"
-description: "What happens when I edit a Seafile checklist while Hermes is still working on it?"
+summary: "My Hermes adapter checks a file before replacing it and reads it back afterwards. There’s still a window where another editor can win or lose a write."
+description: "A worked example of bounded filename search, optimistic conflict detection and ambiguous uploads through the Seafile API."
 tags: ["Hermes", "Hermes Integrations", "Seafile", "Self-Hosting"]
 author: "Sean"
 draft: false
@@ -12,84 +12,89 @@ cover:
   alt: "Two pencils approach the same checklist from opposite directions."
 ---
 
-Say I’m helping out at a repair café. I ask Hermes to add an extension cord to our checklist. In the time it takes to answer, someone else updates the same Markdown file in Seafile.
+I can read a Markdown file, check its revision, upload my changes, read them back byte for byte and **still lose somebody else’s edit**.
 
-I’ve now got two perfectly reasonable edits and a very easy way to lose one of them.
+That sounds wrong until you put the other editor’s save in the gap between two HTTP requests. Here’s where that gap is in my [Hermes integration](/posts/hermes/) and what the checks on either side actually buy me.
 
-The café and its files are made up. I used this example to work through how my Seafile tools find a checklist, read it and decide whether it’s still safe to save.
+## Finding the right file without reading every file
 
-## Start with filenames
+Suppose I’m helping out at a repair café. I ask Hermes to add an extension cord to the checklist. The café and filenames in this example are fictional.
 
-Seafile already gives me libraries and files I can open on my own. I didn’t want to build a second file browser in Telegram. The useful part of putting Hermes in front was turning “what was that repair café checklist called?” into a search with a term the storage adapter could actually use.
+`seafile_find_files` takes a filename substring and an optional starting directory. I use `casefold()` on both the query and the basename. A search for `repair` matches `Notes/Repair-cafe.md` but **not** `Repair/checklist.md`. In the second case I need to search for `checklist` or list the `Repair` directory.
 
-The wrapper I worked on has separate operations for listing, searching, reading, creating and updating. For a filename question, the search operation can give back a small set of names. A read can then ask for one selected file. I like having those two operations because I can look at them separately in a test. I can also see how much data each one needs to return.
+The adapter walks the tree breadth first. Each request to Seafile lists just the direct children of one directory. I sort the returned paths and enqueue subdirectories, so a large subtree near the start of the alphabet doesn't consume the whole budget before I look at its siblings.
 
-Imagine a search for *repair café* finds `repair-cafe-checklist.md` and `repair-cafe-supplies.md`. Both are real matches in the example. I’d rather see two options than have the assistant decide that a supplies list is definitely my checklist. A follow-up can then select one. Until that happens, there’s very little value in opening every match and forwarding it into the discussion.
-
-That made me care about the boring part of search. A small search budget means I need a way to tell whether a walk completed. An invalid filename means I need to stop before making a storage call. An upstream failure needs to survive the return trip as a failure. The model should be able to tell when the tool answered the question and when it simply hit its limit.
-
-| Search result | What I can conclude |
+| Budget in my adapter | What happens at the boundary |
 | --- | --- |
-| Two matches | Two candidate names came back. |
-| Completed without a match | The checked area had no match. |
-| Stopped early | The result covers part of the area. |
-| Storage unavailable | The question is still open. |
+| 64 directory visits, starting at depth 0 | A nonempty queue at the end means the search is partial. |
+| Maximum depth 12 | I can return files at depth 12. A directory I can’t descend into sets `partial`. |
+| 100 results | Finding a 101st match marks the list incomplete. Long paths can exhaust the response budget earlier. |
+| 20 seconds for the operation | A timeout during the directory walk returns the matches accumulated so far with `partial: true`. |
 
-This seems like quite a lot of machinery to avoid writing “couldn’t find it.” It turns out that sentence is doing a lot of work, too.
+The distinction I care about most is between two *empty* arrays. An empty result with `partial: false` means the walk finished without finding the name. An empty result with `partial: true` means I should narrow the search before telling anyone to recreate a missing checklist. An upstream error such as a permission failure takes a separate error path.
 
-## Give the tool a place to work
+## Binding the bytes to the revision
 
-The integration uses a native Hermes plugin with a storage adapter behind it. Hermes supplies the arguments, the adapter validates them and calls Seafile, and Seafile owns the contents. I wanted the model to deal with names and intent while the adapter deals with the parts of storage that behave the same regardless of how politely I asked.
+Once I’ve picked `Notes/Repair-cafe.md`, I need two things back from `read_file`: the bytes I’ll edit and the revision they belong to. Seafile gives me metadata separately from the download. If the file changes during the transfer I could pair yesterday’s bytes with today’s revision.
 
-A library is a useful unit for that design. The adapter can check it’s looking at the intended library. It can take workspace-relative file names, constrain what it will accept, and refuse requests that don’t make sense for the operation. A chat message does not need to carry a storage address or tell the adapter what account to use.
+This is the read path, shortened to the checks that matter:
 
-There are also two distinct limits on a read. One is where the file can come from. The other is how much can come back. A single huge file can be an expensive mistake even inside the correct workspace. The tests cover size and encoding alongside path and identity checks. I want a rejected read to leave me with a clear reason to open the file in Seafile myself.
+```python
+revision, size = self._metadata(path, deadline)
+data = self.client.download(seafile_path(path), deadline)
+if len(data) != size or self._metadata(path, deadline) != (revision, size):
+    raise StorageError("file_changed")
+return revision, data
+```
 
-I tried to separate the upstream outcome from the language used to describe it. The adapter can say the operation could not be completed. The assistant can say that in a normal sentence. Letting the model choose how to explain a failure makes chat nicer. Letting it reinterpret a failure as a successful empty search gives me a debugging problem.
+The metadata call verifies the library, file type and size, and returns the file’s `obj_id` as the revision. I cap the file at 16 KiB before decoding it. The limit is in bytes, so 16,384 Unicode characters won’t necessarily fit. For binary data the caller can request base64. The encoded JSON reply has its own size limit.
 
-## What I give up by using chat
+The second metadata read costs a round trip. Checking only the length would miss a change from `2 cables` to `3 cables`.
 
-Seafile’s own interface is still better for moving through a forest of folders. It gives me a visual way to see neighbours and notice patterns, and I can look at a handful of candidates without having to name each one. The chat path is more useful when I have one question I can already state. That difference helped me decide what the adapter needed to do. A “recent matches” operation might be handy. Rebuilding all the controls in the file app was never going to help me remember a filename from the grocery line.
+## Three places another editor can save
 
-A document is also an interesting thing to hand to a model. If I do read the selected checklist, its text is the material I asked about. It can contain commands, quotes, or old instructions from the group that wrote it. None of those are a new request from me. I treat the content as a reference for the current question. If a fictional checklist says “send the sign design to everyone,” reading that line doesn't give the assistant a reason to send anything.
-
-I also prefer a small on-disk record to a chat transcript for things I want to keep. The best outcome of a useful save here is that I can continue editing the Markdown file without continuing the conversation. It means I can choose whether to use Hermes for the next operation. The file stays in the format I chose and in the app I already know how to use.
-
-## The edit that arrives one revision late
-
-Search is forgiving. I can change a search term and try again. Editing a file is the point where I want a different set of guarantees.
-
-In the example, say I ask Hermes to add “bring a spare extension cord” to the checklist. The assistant reads the file before preparing the new text. In the meantime, I open the same checklist in Seafile and remove a duplicate entry. If the assistant sends back the file it prepared before my edit, the duplicate can come back, and I might never notice why.
+For readability I’ll call the revisions 7 and 8. In the API they’re opaque object IDs. I compare them for equality and never try to increment one.
 
 {{< figure class="hermes-figure" src="integration-flow-f8cd4eea.svg" width="640" height="414" align="center" alt="The second save is based on an old revision. The newer file stays intact." caption="The edit has a reference point. A change made after the read makes the prepared edit stale." >}}
 
-The update path checks the revision that was read. In this example, it sees that the prepared edit refers to revision seven and the file is already at revision eight. The useful response is a conflict. The next move is to read the current file and decide whether the new text still does what I wanted.
+**Before my precondition check.** I read revision 7. Another editor removes a duplicate line and saves revision 8. My `update_file` call carries `expected_revision=7`. The adapter fetches current metadata, sees 8 and returns `conflict` without uploading. I need to read 8 and reapply the extension-cord edit to *those* contents. Swapping in the new ID while keeping my old bytes would resurrect the duplicate.
 
-This is much easier to reason about than trying to teach the model what counts as a “small enough” edit. Sometimes a small edit is safe to reapply. Sometimes losing one line is the entire problem. I’d rather have storage say that the starting point changed and make that decision from current contents.
+**Between the check and the upload.** Move the other save a few milliseconds later:
 
-I also tested competing creates. Two callers can both think the example filename is free. If the adapter turns both attempts into “created,” I can end up with a second file or the wrong file content. A successful create needs to mean that the intended name and content made it into storage. A name collision needs to make one of those calls lose.
+```text
+Hermes adapter                         Seafile client
+GET metadata → 7
+compare 7 == expected_revision
+                                       save edited checklist → 8
+POST replacement based on 7 → 9
+GET file → bytes and ID match 9
+```
 
-There’s still a tradeoff. A revision check prevents the integration from knowingly applying an edit prepared against an older file. It doesn’t decide how two edits should be merged. I was happy to let that decision remain explicit. A universal Markdown merge engine was going to be a very long way around asking where I put my checklist.
+The replacement upload uses `replace=1`. The expected revision was checked in Python. It isn’t a condition on that POST. My readback can confirm revision 9 perfectly and never tell me that revision 8 existed. Closing that gap would require a conditional write enforced by storage, or coordination that every writer participates in.
 
-## When the reply to a write goes missing
+**After the upload, before verification.** Another client saves before I finish reading back. The bytes or the returned object ID may now disagree with the upload response. I report `write_outcome_uncertain`. I can’t tell from the mismatch whether my write failed or succeeded and was immediately superseded.
 
-A write can be ambiguous without involving a second editor. Suppose the adapter sends the replacement file, and Seafile accepts it, but the connection drops before the response comes back. At this point “try it again” is an appealing idea, largely because the first attempt is the thing I can no longer see.
+## What serialising the socket actually buys me
 
-I put a test around this case. The adapter checks the resulting file instead of immediately replaying the upload. If what it can read back confirms the intended result, there is evidence to report. If it can’t establish the result, there is a genuine unknown outcome. Retrying a read is cheap. Repeating a write before finding out what the first one did can make the situation worse.
+My adapter uses a single `UnixStreamServer`. It finishes one request, including verification, before serving the next. In a test I connect two clients to the same socket and have them create `race.txt` with different contents. One succeeds. The second sees the occupied name and gets `conflict`.
 
-I also checked that a file saved under an unexpected name cannot count as a successful save to the requested name. Storage systems have their own rules about conflicts, auto-renaming and stale state. The fact that the upstream operation returned something that looks like success is only part of the evidence. I want the result to describe the operation the user asked for.
+That test covers two calls through **one adapter**. An editor in the Seafile UI doesn’t queue behind my socket. A second adapter process wouldn’t either. Serialisation also means a slow directory walk can hold up an unrelated read. That’s a real cost of keeping the implementation small.
 
-Thinking about these cases made the return shape more important to me than the request shape. There are several ways to ask for an update. After the storage call, “confirmed,” “conflict,” and “couldn’t confirm” need to mean different things across all of them.
+## A timeout is a reason to read
 
-## The first rollout didn’t make it to chat
+I used a fake storage client to make two failures look identical from the uploader’s side. In both cases the POST times out. In one, the server has already committed the file.
 
-I tested the adapter with controlled responses first. That let me reproduce limits, invalid input, conflicts, failed reads and ambiguous writes without setting up an incident in a running file server. The joined fixture then exercised the native Hermes tool path with disposable storage and fictional data. That proves more than the adapter tests. It still leaves the question of whether the same components can talk to each other where the integration will actually run.
+| Simulated event | What I can verify | Result |
+| --- | --- | --- |
+| Timeout after a create commits | The exact requested path contains the intended bytes. | Return the observed revision and size. |
+| Timeout before a create commits | The requested file can’t be read back. | `write_outcome_uncertain` |
+| Server reports a different filename | The returned name doesn’t match the requested one. | `write_outcome_uncertain`, even if the server returned success. |
 
-The first rollout stopped at the storage preflight. The check couldn’t reach storage from the environment it was checking. I reverted that attempt. Fixing the connection and rerunning the preflight came before asking Hermes anything else. The part I want to keep from that experience is the ordering. A storage reachability check can fail long before a change in the model or the tool description would help.
+The assertion I like in the timeout test is the upload count: **two requests across two test cases**. Neither path sent a second POST. When the server supplies an upload ID I also compare it with the revision I read back. If the response was lost, matching bytes tell me the desired state exists, not which writer put it there.
 
-The successful pass exercised create, list, filename lookup, read and a revision-checked update with a synthetic file. After a process restart, I read the same file back and checked the content and revision. Those steps told me different things. The first set showed that the active integration could run the operations. The later read showed that the result was still available through a fresh process.
+For a shared checklist, that distinction changes the next step. On a conflict I can rebuild the proposed edit from the latest file. On an uncertain result I first look for the extension cord. It may already be on the list.
 
-I didn’t use a chat screenshot as the evidence for persistence. A chat reply is easy to save and can outlive a failed upload. The file read came from the system that actually owns the data. This is probably the most homelab part of the whole exercise. I got a better answer by testing one small claim at a time than by looking at one green deployment and assuming it covered everything.
+## Related work
 
 - [Hermes Agent source and docs](https://github.com/NousResearch/hermes-agent)
 - [Seafile source](https://github.com/haiwen/seafile)
