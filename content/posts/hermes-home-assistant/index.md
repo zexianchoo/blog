@@ -1,9 +1,9 @@
 ---
-title: "It was 21 °C yesterday"
+title: "Which Home Assistant timestamp makes a temperature current?"
 date: 2026-11-29
 lastmod: 2026-12-21
-summary: "How I get a temperature out of Home Assistant without passing off an old reading as a live one."
-description: "How I get a temperature out of Home Assistant without passing off an old reading as a live one."
+summary: "I use last_reported to age sensor readings in Hermes. At the freshness cutoff, one second decides whether the reply gets a number."
+description: "I use last_reported to age sensor readings in Hermes. At the freshness cutoff, one second decides whether the reply gets a number."
 tags: ["Hermes", "Hermes Integrations", "Home Assistant", "Self-Hosting"]
 author: "Sean"
 draft: false
@@ -14,80 +14,60 @@ cover:
 
 The thermometer says 21 °C. Unplug it. What does the thermometer say now?
 
-Depending on where I’m looking, I might still see a very convincing 21 °C. That’s the problem I wanted to solve when I hooked Hermes up to Home Assistant. In the examples below I’m using an imaginary room and one sensor with a rather unreliable attendance record.
+I can still get a very convincing 21 °C out of Home Assistant. Worse, if I try to fix that by rejecting a temperature that hasn’t *changed* lately, I’ve just written a bug that only shows up when the heating works particularly well.
 
-## Let Home Assistant own the state
+## Hold the temperature still and move the clock
 
-Home Assistant handles a lot of different equipment and keeps a model of its current state. This is helpful when I want one interface for everything. It makes a generic “give me access to Home Assistant” tool a fairly wide request, though. The way I started was to ask what the assistant actually needs to do for a particular question.
+In the scoped status adapter I use `project_state(binding, payload, now)` in `status.py`. I can give it a fixed `now` and vary one field in the payload. That’s a much nicer way to debug this than trying to persuade a room to stay at exactly 21 degrees.
 
-If I ask for the example room’s temperature, I want a selected reading. I don’t need the complete entity inventory, device configuration, automation definitions, or the ability to turn anything on. The integration translates the question into a named read and returns a small result. Home Assistant is still the source of the value and its state.
+Here’s an illustrative run on paper. It’s noon UTC, the configured temperature sensor reports `"21"` in `°C`, and `last_changed` was a week ago. I’m using the adapter’s 30-minute temperature limit.
 
-It’s a useful split for debugging. The model can misunderstand which room I meant. The integration can refuse an invalid or unconfigured choice. The source can be offline. Those are three different places for a request to stop. I want to be able to simulate them separately, especially since they can all look like a single apologetic sentence once they reach chat.
+| `last_reported` today (UTC) | Age at noon | Projection |
+| --- | --- | --- |
+| 11:59:00 | 1 minute | Current, 21 °C |
+| 11:30:00 | 30 minutes | Current, 21 °C |
+| 11:29:59 | 30 minutes and 1 second | Stale, no value or unit |
+| 12:00:01 | In the future | Unknown, no reading |
+| Missing | Can’t calculate | Unknown, no reading |
 
-Home Assistant has a REST API and an official MCP integration. I worked on a scoped status surface and evaluated official MCP access as part of the project. The examples here focus on the read contract. Different transport choices can still be tested against that same contract. If the promised result is a current reading with meaningful freshness, a successful call through another protocol isn’t enough on its own.
-
-## A sensor value comes with a clock
-
-Here’s the small example I used when thinking through the display.
-
-| Example source response | What I want in chat |
-| --- | --- |
-| Recent valid temperature | Give me the reading and its recency. |
-| An old cached temperature | Tell me the measurement is stale. |
-| Home Assistant says unavailable | Tell me the source is unavailable. |
-| The request failed before getting state | Tell me the check could not finish. |
-
-There are several clocks that sound plausible. The time I asked the question records my request. The time the integration retrieved the state records the read. The time attached to the actual sensor state is the relevant one for freshness. A state fetch that happened now can still retrieve an ancient measurement.
+The comparison is `now - reported > binding.max_age`. That strict `>` accounts for the middle two rows. A future report would sail through that comparison, so the adapter rejects it first. It also rejects a timestamp with no time zone. Setting `last_changed` to noon won’t rescue a missing `last_reported`.
 
 {{< figure class="hermes-figure" src="integration-flow-50dde8cb.svg" width="640" height="327" align="center" alt="Reading a cached value today does not change the time it was measured." caption="Fetching a cached state now can still turn up an old measurement." >}}
 
-That matters more for readings people act on. If a sensor has gone quiet, “the room is 21 degrees” hides the problem. “I don’t have a recent reading” tells me the room status is still unknown. Showing an older value might be useful in a troubleshooting screen, but I want a current-status answer to be explicit about how old it is before treating that value as evidence.
+There’s a limit to what I can claim here. I’m measuring the age of the report in Home Assistant. I don’t have an independent clock on the thermometer telling me when it sampled the air. If something upstream keeps reporting a cached number as new, this check can’t spot it. And if I unplug the sensor a minute after a good report, the age test alone won’t tell me that either.
 
-There’s also a source difference I want the integration to retain. *Unavailable* means the state service reported something about that device or entity. *Couldn’t check* might mean the path to the service failed. Those can both lead me to open Home Assistant, but they make me look in different places once I get there.
+## Why did the number disappear?
 
-I used examples of a valid reading, unavailable state and stale data in the fixtures. A contextual follow-up exercised the turn where the user doesn’t repeat every part of the original question. Those requests still have to resolve to a specific allowed read. Context helps map the words to the right question. It doesn’t change the authority or freshness of the result.
+I start with the binding. Say I have a sensor and a calculated average for the same fictional room. I want the configured one, even if the other one has a nicer display name. The projection checks the returned `entity_id` against the binding before it looks at the reading. A mismatch gives me `MISSING_BINDING`, even with a perfectly plausible value.
 
-## Keep the conversation smaller than the source
+Then the order of the checks matters. Here’s the temperature path in abbreviated pseudocode:
 
-One of the goals of this integration was to have a useful chat reply without collecting a substantial copy of the state service in model context or history. There’s no reason for a temperature prompt to pick up all the extra attributes returned by Home Assistant. Even when an attribute is harmless by itself, it doesn’t automatically become relevant to the requested answer.
+```text
+if state is unavailable: return unavailable
+if state or attributes are unusable: return unknown
+validate the number and unit, parse last_reported
+if either validation fails or the report is in the future: return unknown
+if report age exceeds the binding limit: return stale
+return current status plus the validated number and unit
+```
 
-The checked path can project a compact result containing only what’s needed. For some of the protected delivery checks, the model saw a receipt while the value went directly into the reply. That let the fixture ask a precise question. Did the useful answer reach the chat, and was the value absent from the mocked model request and later stored history?
+So an old report with `rpm` as its temperature unit comes back unknown. Calling it stale would suggest I’d found a temperature worth dating. The accepted temperature units are `°C`, `°F` and `K`. The adapter keeps the reported unit. I don’t get to assume Celsius because I happen to expect it.
 
-It can be tempting to make any privacy design sound like “data never goes anywhere.” I prefer the narrower statement. I know which stages I inspected and which data I placed in the fixture. Separately, I still know that sending the answer to chat delivers the relevant information to that chat. I don’t want the fact that one step avoided seeing the data to erase the fact that another step actually delivered it.
+There’s a useful distinction in the result shape. A stale reading can still be available at the source. Only the current branch merges the reading into the status result. That means I don’t have to hope the model notices a warning next to an enticingly precise number. If Home Assistant explicitly says `unavailable`, I can look at the entity. If the request failed before I got state, I’d start with the connection instead.
 
-This kind of check is easier with synthetic canaries. Give the test record an extra field with a recognizably invented value. Search the controlled observation points for it. Confirm the expected answer appears where it should. That gives me something measurable without collecting actual room readings or settings to debug the path.
+## Two places I checked for the answer
 
-## Make the simple question reproducible
+`tests/test_status.py` pairs a week-old change time with a fresh report and checks the projected fields. It also exercises the missing report, future clock, wrong unit and wrong binding. The battery case is a good guard against quietly applying my room-temperature rule to everything. With its 48-hour limit, a 25-hour-old battery report passes and a 49-hour-old one loses the reading.
 
-An example I like is a fictional room with two temperature entities. One is a sensor and the other is a calculated average. They’re both reasonable things to put in a dashboard card. If I'm writing a test, though, “the room temperature” has to refer to a source with a known definition. If I want a different source, I want the binding to change visibly instead of having the assistant choose from a list of vaguely similar names.
+I used a disposable Home Assistant instance and fictional readings for the integration checks. I deliberately mismatched a selection, corrected it and retried. The transport fixture also checked connection identity failures. Denied or disabled requests in the fixture made zero source calls.
 
-That comes up again when there’s a follow-up like “and the humidity?” A model can infer from the question which room we’re talking about. The permitted data still has to exist and the request still has to resolve to an allowed read. Otherwise the tool can say the humidity isn’t configured or couldn’t be read. The amount of contextual memory the assistant has shouldn't turn a convenience question into a search across unrelated places.
+For the protected Telegram path I wanted almost opposite assertions about the same reading. The permitted reply had to contain it. The scripted model’s request and the stored history I inspected had to omit it. The model got a receipt, and I used a distinctive extra source field to check for accidental copying. The chat still got the answer. That distinction matters a lot more to me than calling the whole thing read-only.
 
-Units are part of the answer too. If the source reports 21 and the unit is missing, guessing degrees based on the sensor name might seem reasonable. I’d rather treat the value and the unit as two pieces that have to agree with the public result. That’s why a fixture can use harmless fake readings with values that are easy to distinguish from the surrounding JSON. I can assert the actual number and units that made it to the reply.
+I also exercised a contextual follow-up. “And the humidity?” can reuse the room from the conversation, but still needs its own permitted binding. I evaluated the official MCP integration separately. A successful transport call by itself tells me nothing about which clock the result used.
 
-## A read-only surface still needs tests
+## Yesterday’s energy needs another test
 
-Read-only can mean many things. A whole dashboard can contain much more information than I wanted to put into a chat answer. A narrowly described sensor status operation can still receive an invalid source name or be asked to return attributes that were never part of its job. In the fixture I can make a request like that and show that it stops before querying the upstream. That tells me more than whether a model declined it once.
-
-I also like a test where the intended source can temporarily fail and then recover. If the integration keeps a healthy-looking cached result after the failed attempts, I might miss the point where the source stopped working. With a synthetic timestamp I can advance the clock in the example without waiting for a room sensor to go offline in real life. The most useful assertions are an honest unavailable result while the dependency is down and a fresh reading once I can actually check again.
-
-## Later work on energy raised a different question
-
-An instantaneous reading asks what the source reports now. A daily energy total asks which period was queried and whether the source had coverage for it. Those deserve different tool contracts.
-
-Say the fictional question is “how much energy did that desk lamp use yesterday?” The end of yesterday needs a clear calendar boundary. If the reporting period includes a daylight-saving change, a local day may not cover exactly 24 hours. If the source has a partial record, reporting the sum of the available samples as a complete calendar total would make a nice-looking chart and a questionable answer.
-
-The energy work also made it useful to keep failure local to the feature. If one energy panel fails, that should not necessarily stop an otherwise healthy status read for another sensor. I can test those as two calls. The availability of one integration method is weak evidence for the health of everything underneath it.
-
-I treat energy as a good example of why I like adding small operations. Once I have a narrow read, I can think about the semantics of the next one without loading every possible Home Assistant result into the same interface. I also get to keep the normal dashboard for comparisons or detail that a chat answer is going to make awkward.
-
-## How I tested it
-
-I used a disposable Home Assistant instance with fictional identities and values. A direct adapter check exercised the interpretation of known, stale and unavailable results. A transport fixture checked that the intended source could be reached and that connection identity failures stopped before use. The joined Telegram setup ran the real message adapter and tool dispatch around a scripted model, so I could see what happened with a real update shape without relying on a real sensor or a shared conversation.
-
-For the privacy check, I put a recognizable value and an extra source field in the fixture. I checked the permitted chat response and looked at the model and retention boundaries that were part of that run. A denied or disabled path made zero source requests in the fixture. Separately, I checked recovery by correcting a deliberately mismatched synthetic selection and retrying through the intended path.
-
-I keep the synthetic description in the write-up because it helps explain what this evidence establishes. It tells me the controls and error handling work in the setup I exercised. It doesn’t turn all the possible official MCP, sensor, or energy variants into verified production features. Even after a running status path is checked, changing what it reads or where it gets a timestamp means I have something new to verify.
+For “how much energy did the desk lamp use yesterday?” I’d start by drawing two local midnights. On a daylight-saving change they can be 23 or 25 hours apart. A fresh last sample tells me nothing about a hole halfway through that interval. I want to check the requested calendar period and its coverage separately, and a broken energy panel shouldn’t cost me a perfectly good room temperature. Those are different checks from the sensor fixtures above.
 
 - [Home Assistant REST API](https://developers.home-assistant.io/docs/api/rest/)
 - [Home Assistant MCP server integration](https://www.home-assistant.io/integrations/mcp_server/)
