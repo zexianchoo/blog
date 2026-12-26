@@ -12,7 +12,7 @@ cover:
   alt: "A single red check mark across a bicycle wheel."
 ---
 
-I already built a Telegram bot for [TodoChoo](/posts/todochoo/). Naturally I decided I needed a second way to add a task from Telegram.
+My task app, TodoChoo, already has a Telegram bot. When I added a second way to capture tasks through Hermes, I needed to decide how long the app should remember a message.
 
 > Check the bike tyres.
 
@@ -76,6 +76,6 @@ I put pairing in Account settings. The settings test keeps an existing connectio
 
 I also verified live pairing and a due-task read. I’d use the fixture for the much more entertaining question of what happens if I delete a task while a retry is on its way.
 
-- [TodoChoo build journal](/posts/todochoo/)
+- [How Hermes deduplicates voice notes before transcription](/posts/hermes-telegram-voice/)
 - [MCP tool specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - [Hermes integration series](/posts/hermes/)

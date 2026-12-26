@@ -83,7 +83,7 @@ The middle row is the sneaky one. These are alternative outcomes, not three poll
 
 {{< figure src="aoc-control-ui.webp" width="390" align="center" alt="Original AOC Display iPhone remote showing device health, media modes, and playback controls" caption="The original native remote showed the result of a mode change once the display confirmed it." >}}
 
-If AirPlay is already selected and ready, I really don’t want a second tap to kill the video. If it’s selected and dead, a button that refuses to do anything is pretty useless lol.
+I want a second tap on AirPlay to leave a playing video alone, but restart a receiver that failed to come up. The selected mode alone can’t tell those cases apart.
 
 The app normally short-circuits a repeated, ready selection. On the Pi, `Runner.apply` independently checks `sameModeSelected(...) && r.modeReady(...)` before skipping service changes. A matching name alone won’t suppress a retry. `TestSameModeCommandIsIdempotent` covers the name comparison for AirPlay to AirPlay and Photos to Spotify. It doesn’t exercise the readiness probe. The integration case I’d add is to hold the mode at AirPlay, flip readiness to false and check that the configured action actually runs.
 

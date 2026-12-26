@@ -28,19 +28,17 @@ cover:
 
 I wanted to put our photos, wishlists and calls in one app. Somehow I ended up having to answer this question: if my girlfriend hangs up at the same time I close the tab, how many seconds should I deduct from our monthly call allowances?
 
-Say the call lasted a minute. I'd like each of us to use a minute. Zero and two minutes are both surprisingly easy to implement lol.
+For a one-minute call, I want each account charged 60 seconds. If both handlers assume the other one owns cleanup, I get zero. If both run the same billing code, I get 120.
 
 I spent a month or two before starting at TikTok building Pidgty. We had photos in iPhone shared albums, wishlists pinned in Telegram and calls on FaceTime. When I got friends to try the app, they wanted to be able to chat and call without leaving it too.
 
 ![Pidgty product map showing photos, plans, chat, and calls converging on one relationship-scoped shared space](shared-product-space.svg)
 
-Check out the webapp here: https://pidgty.com/
-
-Mobile app is under review xoxo
+The [web app](https://pidgty.com/) has a resettable demo. It covers the shared space, but it stops short of the part I needed to debug.
 
 {{< demo-video src="demo.mp4" poster="demo-poster.jpg" title="Pidgty demo: home, chat, calendar, and diary" caption="Recorded from the local web app after its built-in demo reset; only synthetic Alice/Bob content is shown, and realtime writes remain disabled in demo mode." >}}
 
-The demo is useful for seeing how the app fits together. It's also a particularly bad way to test my call code. The server refuses to open a WebSocket for Alice and Bob.
+The server refuses to open a WebSocket for the demo accounts. To follow a call through the backend I needed two real user sessions.
 
 ## How far does a login get you?
 
@@ -50,7 +48,7 @@ I added MFA after I'd already written the navigation guard. Huge pain. I'd treat
 
 I moved those transitions into the auth provider. The password form no longer had to coordinate a redirect with every other component that thought it knew whether I was logged in. I'd consider [Zustand](https://github.com/pmndrs/zustand) for that state now, but I'd still draw the diagram first.
 
-On the Go side I used the [Go libraries]("github.com/golang-jwt/jwt/v5") for JWTs. The important distinction here is between verifying a signed token and deciding what the identified user can do. I went down a [quantum computing](https://quantumai.google/static/site-assets/downloads/cryptocurrency-whitepaper.pdf) rabbit hole while building this, but the immediate problem was much more mundane. A demo user can be authenticated too.
+I used [golang-jwt/jwt](https://pkg.go.dev/github.com/golang-jwt/jwt/v5) in the Go backend. Verifying a signed token tells the handler who made a request. The handler still has to decide whether that user can start a call. A demo account can have a perfectly valid token.
 
 ![Pidgty route authorization ladder from public routes through authenticated, active-relationship, and real-user-only capabilities](route-policy-ladder.svg)
 
@@ -83,7 +81,7 @@ So if the room ends at 1060, the elapsed time is 60 seconds, even though Bob onl
 
 ## My old socket just took my new socket offline
 
-I originally used [olahol/melody](https://github.com/olahol/melody), then built a hub like the one [here](https://github.com/olahol/melody) so I could keep user and partner information with the connection. The annoying bit about the refresh at 1020 is that Go doesn't owe me a nice ordering of the two read loops.
+I started with [olahol/melody](https://github.com/olahol/melody), then built my own hub so I could store the user and partner IDs alongside each connection. At second 1020, the two socket read loops can overlap:
 
 1. Alice's old socket is still in the gateway map.
 2. The new connection registers under the same user ID.
@@ -132,7 +130,7 @@ Despite the second test's name, I don't have exactly-once accounting across Redi
 
 ## What I'd keep from the rest of the build
 
-[THIS ONE AD](https://www.instagram.com/reel/DVQ2fejDtrL/) kept popping up on Instagram and made me want to see how much of a product I could build and understand myself. I did use AI, including for framework suggestions (there's a fun write-up [here](https://amplifying.ai/research/claude-code-picks/report)). I reviewed and integrated the code myself. Following a hangup all the way to a database counter turned out to be a pretty good check on how much I actually understood.
+I used AI for some of the framework choices and reviewed and integrated the code myself. Following a hangup all the way to a database counter turned out to be a good test of which boundaries I'd got right.
 
 * **Go:** I picked [uber-go/fx](https://github.com/uber-go/fx) over [google/wire](https://github.com/google/wire) for wiring and borrowed the controller/service/repo split from [apache/answer](https://github.com/apache/answer). What I like about [apache/answer's](https://github.com/apache/answer) layout is that I can exercise the accounting service without negotiating a WebRTC connection. I'd be more hesitant to automate every DTO conversion with [jinzhu/copier](https://github.com/jinzhu/copier). For calls I want to see which IDs came from the client and which came from the authenticated user.
 * **Storage:** I chose R2 for photos largely because of egress costs. I tried customer-provided keys and didn't like the extra latency in my implementation. Separately, I put the Postgres bind mounts on a [veracrypt](https://veracrypt.io/en/Home.html) volume and used Azure Key Vault with [viper](https://github.com/spf13/viper) for runtime configuration. An encrypted volume helps when locked. Once mounted, the app can still read the data, which is why I care about those route checks. More on the hosting side in [my homelab article](https://blog.seanchoo.dev/posts/homelab-showcase/).

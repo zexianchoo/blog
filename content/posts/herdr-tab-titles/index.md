@@ -11,7 +11,7 @@ cover:
   alt: "A pointer selects among terminal tabs marked with sound, display and Bluetooth icons."
 ---
 
-Two terminals, same repository, same working directory, same executable. One Jcode session is fixing Bluetooth output on [my Raspberry Pi monitor](/posts/aoc-media-control/). The other is working on AirPlay seeking. Both tabs say `aoc-media-control`.
+Two terminals, same repository, same working directory, same executable. One Jcode session is fixing Bluetooth output on my Raspberry Pi monitor. The other is working on AirPlay seeking. Both tabs say `aoc-media-control`.
 
 The first prompt in each session would make a much better label. I forked [zhangzujian’s auto-title plugin](https://github.com/zhangzujian/herdr-auto-session-title) locally to try it. Here’s the result I wanted, with example prompts:
 

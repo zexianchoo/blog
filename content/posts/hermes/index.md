@@ -15,7 +15,7 @@ cover:
 
 The first time I deployed my Seafile integration, the storage check failed before Hermes could look up a single file. I could open Seafile from my laptop. Telegram could still deliver a message to the bot. Neither request took the route that had just failed.
 
-The request I cared about was much smaller than the deployment: *find the packing list*. Following that one lookup turned out to be the most useful way to explain [my homelab](/posts/homelab-migration-2026/).
+The request I cared about was much smaller than the deployment: *find the packing list*. Following that one lookup turned out to be the most useful way to explain [my homelab](/posts/homelab-showcase/).
 
 ## Which process makes the HTTP request?
 
