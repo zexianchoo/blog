@@ -1,9 +1,9 @@
 ---
-title: "Where did I put the spare filter?"
+title: "How Hermes resolves duplicate Homebox names and reviews photo drafts"
 date: 2026-11-29
 lastmod: 2026-12-21
-summary: "Asking Homebox where something lives, then trying to get it into the inventory from a photo."
-description: "Asking Homebox where something lives, then trying to get it into the inventory from a photo."
+summary: "Two filters in two bins called Storage explain why I check full location paths, defer photo reads and keep video sightings separate from inventory counts."
+description: "Two filters in two bins called Storage explain why I check full location paths, defer photo reads and keep video sightings separate from inventory counts."
 tags: ["Hermes", "Hermes Integrations", "Homebox", "Self-Hosting"]
 author: "Sean"
 draft: false
@@ -12,80 +12,66 @@ cover:
   alt: "A pleated filter emerges from a box between storage drawers."
 ---
 
-I know I bought the spare thing. I have no idea where I put it.
+I know I bought the spare filter. I even went to the trouble of putting it in Homebox. I ask Hermes where it is and the answer is “Storage”.
 
-That’s why I use Homebox. Of course, this only works if past me bothered to put the thing in Homebox. So along with letting Hermes look up an item, I started working on getting one into the inventory from a photo or a receipt.
+Brilliant. Which Storage?
 
-For the sake of this post I’ve invented a spare filter, a box and a storage bin. The receipt tells me I bought the filter. Good luck figuring out which bin it’s in from that.
+Here’s my fictional inventory for debugging that question. I’ve managed to give two items the same name and two bins the same name. I can see myself doing both.
 
-## Start with the record that already exists
+| Item | Saved location |
+| --- | --- |
+| Spare filter | Office / Storage |
+| Spare filter | Garage / Storage |
+| Spare filter housing | Garage / Workbench |
 
-Homebox organizes inventory into items and locations. That’s already enough structure to answer “where’s the spare filter?” The assistant needs a small search and possibly one item lookup. If the search returns two filters, with one under a desk and another in spare supplies, I can pick the one I meant.
+If I ask for a photo of the spare filter, **how many attachments should the integration fetch?** My favourite assertion in the lookup tests says zero.
 
-The result needs to reflect the quality of the inventory. If Homebox has the filter and its location is blank, I want the assistant to say it found the item and doesn’t know the location. That’s still a useful match. If Homebox is unavailable, it couldn’t check at all. It’s tempting to combine those into “I couldn’t find where it is,” but the next thing I do is different in each case. One sends me to the app to fill in a missing field. The other sends me to check whether the app is up.
+## The housing disappears first
 
-A location can also be a path rather than a label. “Spare supplies” is much more useful when I can distinguish the bin in the storage room from a bin with the same name elsewhere. A lookup can return the saved location context without handing the model a full copy of the inventory tree. The data that would help me decide among these matches usually fits in one reply.
+In `receipts_homebox/lookup.py`, `item_details` asks Homebox for up to five pages of search results. It skips archived records and locations, then checks whether the query occurs in the item name, ignoring case. It gets the path from the inventory placement map, falling back to the parent name.
 
-One of the reasons I kept this as a lookup is that it’s easy to set a useful expectation for it. A phrase in chat can be broad. The operation can be small. I don’t need a guess at my entire collection to answer a question about one item.
+Here’s the tiny bit of Python that changes what I see next:
 
-## A warm connection is still a scoped lookup
+```python
+matches = exact or matches
+```
 
-An early version spent work preparing the connection on each request. That made the overhead of a one-item lookup much more noticeable than the search itself. I worked on keeping the Homebox lookup path warm so a request could reuse a prepared session. I still wanted every call to be handled on its own merits.
+If all three rows above come back for “spare filter”, the two exact names win. The housing drops out. Searching for just “filter” would keep all three because none has that exact name.
 
-There’s a distinction here I had to keep in mind when testing. Reusing the setup needed for a request is different from reusing yesterday’s record. If I moved the filter in Homebox, the next result still needs a way to reflect that change. If access is no longer valid, a previously usable connection doesn’t make the next request legitimate. The warm path is useful because it avoids work that can be shared. A successful old lookup is very weak evidence for what’s in the app now.
+The order matters. The area filter runs *before* that line. Here’s how I’d trace the same illustrative query with different areas:
 
-I exercised the existing-item path through the running integration and used controlled fixtures for broad queries, empty fields and service failures. The real request gave me evidence that the tool could reach Homebox and return recorded item information. The fixtures are how I checked the cases I’d never want to manufacture in my own inventory just to see how the chat looks.
+| Area supplied | Candidates after filtering and exact-name preference |
+| --- | --- |
+| None | Both filters |
+| `Storage` | Still both filters |
+| `office / storage` | The office filter |
+| `Workbench` | The housing, the only remaining substring match |
 
-One shortcut I’m glad I avoided is making the assistant retrieve all details first and then decide what to mention. Search can return just enough to choose a record. The item detail path can answer a narrower follow-up. Thinking in two calls made both outputs easier to reason about.
+That last one is worth remembering if I get a very confident answer about the wrong spare part. The code trims and case-folds the components of the path, then accepts either the full path or its last component. It doesn’t know what a filter does.
 
-## A photo should produce a draft
+With multiple matches the tool returns `ambiguous` and up to eight choices, each with a name, area and selection ID. The duplicate-name test in `test_item_details.py` checks that neither the detail read nor the attachment read happens yet. A follow-up selection narrows the search to a specific ID. The detail read checks the returned ID and rejects archived items and locations again.
 
-Now suppose I send Hermes a photo of the pretend filter box. The picture provides evidence that a box was in front of the camera. It might show a printed size and part of a product name. It can’t reliably tell whether the box is full, whether I still own it, or whether there is already an inventory record for it. A label on the box also doesn’t tell me where I’m going to put it after I take the picture.
+I spent time keeping the lookup connection warm because setting it up for every question was annoying. I still want the next call to check access and look up the item again. If I moved the box to the garage in Homebox, yesterday’s answer is actively unhelpful.
 
-I split media intake into extraction and review. The preview can suggest an item name and carry notes about what it saw. If the print is too blurry, I want that uncertainty to survive as an incomplete field. The temptation in a nice-looking demo is to make every card feel filled out. A blank field is much easier to correct than a confident transcription that happens to be wrong.
+## A saved photo and a photo I just sent
+
+Once I’ve picked the office filter, I can ask for its saved photo. The fixture checks that the primary attachment comes back as a JPEG with no EXIF data and a longest side of at most 1,000 pixels. A bad image leaves the item details intact with `photo_status` set to `unavailable`. I can still go look in the office.
+
+Sending Hermes a picture of a box goes the other way. I might want to inventory it. I might just want help reading the tiny print. I tested an ordinary chat photo alongside explicitly requested inventory previews so the presence of an image alone wouldn’t count as a request to add something.
 
 {{< figure class="hermes-figure" src="integration-flow-2b3a6d9e.svg" width="640" height="382" align="center" alt="A photo supplies a candidate name. A person still has to review the location and save." caption="Image evidence is enough to propose an item. It takes another decision to add it to the inventory." >}}
 
-Video makes this more obvious. The camera can pass the same object twice, stop on a label, and then point at a dark shelf. Three frames with the filter in them are still evidence of one visible box. I tested photos and walkthroughs with synthetic material so I could check that they produced the expected drafts. I also tested a photo that was just part of an ordinary chat. That control mattered. Sending a photo and asking for inventory intake need to remain two different things.
+For intake, the location problem comes back. The placement test in `test_observations.py` supplies two paths ending in the same label. A bare label leaves the choice unset and returns the alternatives. A full path picks one. A perfectly legible box can still give me a draft with a missing location.
 
-I leave the photo or video-derived entry in review unless a distinct save path can prove what it did. A draft has no business saying that Homebox now contains the item. That is a second test, with different evidence and failure cases.
+## How many boxes did I walk past?
 
-## A receipt is evidence of a purchase
+Imagine I pan across the office shelf, stop to read the label and come back to it on my way out. Counting the frames containing a filter would make my inventory depend on how slowly I walk.
 
-A receipt can tell me what was bought. It has less to say about whether I still own it, where it is now, or whether someone returned it. Even a clean line item can represent a multipack, an accessory already counted under something else, or a consumable I don’t care to inventory.
+The video tests use timestamped samples, check that audio and metadata are stripped and account for spans the vision step didn’t observe. The observation fixture has a nice concrete example: a TV seen at 0 and 2,000 milliseconds ends up as one object with two sightings. Another test flags uncertain quantities when repeated observations lack overlapping tracks. If the camera loses sight of the box, I’d like to review whether it came back to the same one.
 
-One path I worked on takes candidate line items from receipt material and turns them into reviewable proposals. In a fixture, the pretend receipt might say “air filter, pack of two.” The question is whether I want one inventory record representing the pack or some other way of tracking it. The source can provide the quantity on paper. It can’t choose how I want the record represented.
+Now add a fictional receipt line, “air filter, pack of two”. That gives me a purchase quantity. I might track the sealed pack as one item, or I might already have used one filter. The receipt intake can propose a line item for review. I still have to decide what’s actually on the shelf and whether either existing record covers it.
 
-There’s also a project-boundary question buried in receipt capture. The intake may see information that the inventory record never needs. A named item and a reference to the source can be enough. Feeding a full document into every step can make it harder to know what the later steps are supposed to retain. It also makes it much more awkward to debug with synthetic examples, which are what I wanted to use for this post.
-
-A particularly boring test that turned out to matter is submitting the same evidence again. If the review already produced one saved record, a replay should give me a way to recover that outcome. If the item was only previewed, the workflow should still be able to tell me it’s a draft. Those states need different language even if the proposed name looks exactly the same.
-
-## Matching people’s names for things
-
-An inventory is only as helpful as the names I’m willing to enter into it. The fictional filter might be “air filter,” “desk purifier spare,” or a manufacturer name printed on the box. A user may remember any one of those words. An assistant can try a narrower query or ask a follow-up, but I don’t want it to pick an item on the strength of a plausible-sounding name if Homebox returns several.
-
-For the lookup I care about whether the item is unique and whether there’s a usable location. For the intake I care about whether we have evidence for each field. It’s tempting to reuse the same result for both because each has a title and location. The title in the first result refers to a saved object. In the second it could be a suggestion from an image. I wanted the UI and chat output to let me see that difference as soon as I look at the card.
-
-This is also why the normal Homebox interface remains useful. Once we know which filter the question was about, I can inspect or correct the actual record there. If I move the item, I can also update the saved location without revisiting the photo I took when I first entered it. An intake is a snapshot of the evidence, not something I want to consult every time I look at a location.
-
-## A useful fixture has a boring control case
-
-For my pretend item photo I’d test an inventory caption and another photo described with an ordinary chat caption. The first should enter the inventory draft path. The other should stay in the ordinary image path. I’d also include a follow-up that refers to the first image. That exercises the case where the intent and the media aren't on the same message. The tests are much less convincing if the two types of photos always arrive on entirely separate conversations.
-
-I don’t need to write anything to tell whether the routing is working. A recognizable draft and the absence of a saved row give me a useful proof for that stage. The later approval and save can get a separate test. Giving myself a way to test each half turns out to be useful when a media provider succeeds at transcription and something else gets stuck delivering the preview.
-
-## Four replies I want to be able to tell apart
-
-| Stage | What the reply should let me do |
-| --- | --- |
-| Found an existing record | Open or identify that specific Homebox item. |
-| Proposed an item from evidence | Review the fields and change or discard them. |
-| Caught a possible duplicate | Compare the old item with the proposal. |
-| Saved the record | Find the saved record in the inventory. |
-
-A failed conversion, a missing location and an unavailable inventory are also useful distinctions. I can retry a failed conversion with a clearer image. I can fill in a missing location. I can repair or wait for an unavailable search. Which response I want depends on the result of the specific operation.
-
-I checked the running lookup and used isolated examples to exercise media routing and the draft response. The controlled media tests could distinguish the ordinary photo from an explicitly requested inventory preview and check the output. I keep that evidence separate from claims about creating items. There are also intake paths at different stages of release. I’d use the app’s actual record or a fixture result to verify each write path on its own.
+I exercised lookup against the running integration and used controlled cases for missing fields, broad searches and service failures. I used synthetic photos and walkthroughs for the draft path. A preview tells me the media reached the right place. To verify a save I’d look for the resulting Homebox record, then replay the same evidence and check that I still had just that record. I’m not counting a good-looking preview as that test.
 
 - [Homebox source](https://github.com/sysadminsmedia/homebox)
 - [Hermes Agent source and docs](https://github.com/NousResearch/hermes-agent)

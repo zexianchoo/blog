@@ -1,9 +1,9 @@
 ---
-title: "I only need to check the tyres once"
+title: "How TodoChoo handles two Hermes captures racing for one task"
 date: 2026-11-29
 lastmod: 2026-12-21
-summary: "Teaching Hermes to retry a TodoChoo request without giving me the same chore twice."
-description: "Teaching Hermes to retry a TodoChoo request without giving me the same chore twice."
+summary: "I use a PostgreSQL receipt to tell a Telegram retry from a second chore. The fun case is a replay after I’ve deleted the task."
+description: "I use a PostgreSQL receipt to tell a Telegram retry from a second chore. The fun case is a replay after I’ve deleted the task."
 tags: ["Hermes", "Hermes Integrations", "TodoChoo", "MCP"]
 author: "Sean"
 draft: false
@@ -12,90 +12,70 @@ cover:
   alt: "A single red check mark across a bicycle wheel."
 ---
 
-I already built a Telegram bot for [TodoChoo](/posts/todochoo/). Naturally I decided I needed a second way to add a task from Telegram.
+My task app, TodoChoo, already has a Telegram bot. When I added a second way to capture tasks through Hermes, I needed to decide how long the app should remember a message.
 
-This time I wanted to stay in a conversation with Hermes. Take two sample messages:
+> Check the bike tyres.
 
-> Add “check the bike tyres” for Thursday.
+Say I send that to Hermes, see the task appear in TodoChoo, check the tyres and delete the task. Then the original delivery gets retried. **Should TodoChoo put the task back?**
 
-> What’s due from Thursday to Sunday?
+Please don’t. I’ve done it.
 
-If the second message times out I can ask again. If the first one times out I might already have a task. I’d like to find out before I add another one.
+That’s a surprisingly good way to debug duplicate capture. A query for an existing task with that title would come up empty. Even looking for the original task ID in the tasks table wouldn’t help. I need to know whether TodoChoo processed the message, including when the resulting task no longer exists.
 
-## Keep the task in the task app
+## Two calls, one claim
 
-I didn’t want an assistant’s conversation history to become a second TodoChoo database. It can remember I asked it something. I want the app to own the fact that a task exists, its due date, and whether I finished it. I can then open the same account in another client and see the same row.
+For a personal Telegram capture, `quick_capture` parses the text into a title and priority. Those are the fields this path saves. If I say “for Thursday”, I can’t take a successful quick capture as proof that a due date was set.
 
-The integration uses MCP to give Hermes a small way to talk to TodoChoo. A capture request has the task information the application knows how to store. A query takes dates the application knows how to evaluate. Neither needs a general command that can send any request to the task app. In practice the adapter work is mostly making those two small things work through a real conversation, on a real session, with failures that still make sense by the time they get back to chat.
+`HermesRepository.Capture` uses the pair `(binding_id, message_id)` to claim a row in `hermes_capture_receipts`. The binding identifies the paired connection. A fingerprint of the parsed priority, a zero byte and the title answers a separate question: did the retry ask for the same thing?
 
-I also put the pairing in the app’s Account settings. That gives me somewhere visible to check and manage the connection. If pairing stops being available during a deployment or a settings change, an existing connection still needs to be manageable. One of the tests exercised that case. Turning off the ability to start again should not remove the control I need to disconnect the previous connection.
+Here’s an illustrative interleaving of two calls in `backend/internal/db/hermes.go`. A and B are handling the same message.
 
-It’s easy to underestimate how much of an integration is this sort of boring lifecycle stuff. I want to use the chat feature for a normal request. If I need to reconnect it later, I want to do that where I can see the account it belongs to.
+```text
+A   insert receipt claim                  succeeds
+B   insert claim for the same key         waits
+A   insert task, put its ID on receipt
+A   commit
+B   claim affects zero rows
+B   read receipt, compare fingerprint     same task ID, replayed=true
+```
 
-## When does Thursday start?
+The bit I like is the *second statement* on B. The unique constraint makes B wait for A. At `READ COMMITTED`, the subsequent `SELECT` gets a fresh view and can see the receipt A just committed. I don’t have to do a read before the insert and hope nobody else gets there in between.
 
-An early useful read was due today. That sounds straightforward until the server and I are in different time zones, or I’m asking close to midnight. The calendar day needs to agree with the task app. If the model chooses a timezone based on wording or its own clock, the same question can behave differently across clients.
-
-The date-range work uses an account-local day as its anchor. The model can help interpret a relative phrase and request a bounded range. The backend owns the meaning of the dates and evaluates the range for the account. It can validate that the start and end make sense, reject a reversed or oversized range, and return the unfinished tasks that actually belong in it. The caller does not pick a different account or timezone by adding another field.
-
-For a fictional Thursday through Sunday query, this is the kind of test case I care about.
-
-| Example task | Where it falls |
-| --- | --- |
-| An unfinished task dated Thursday | Included at the start. |
-| One due late Sunday | Included at the end. |
-| One dated Monday | Outside the window. |
-| A completed Saturday task | Outside the unfinished list. |
-| An undated task | Has no date to compare. |
-
-A date-only task deserves a special mention. I add plenty of tasks where I care about the day and have no idea what hour I’ll do them. Treating those rows as timestamps at midnight somewhere can move them to the wrong local date. The fixture includes date-only and timed records and tests both inclusive edges across a daylight-saving change. I wanted the boundary tests to be meaningful even when the test host is in UTC. That’s just about when deadlines get interesting, unfortunately.
-
-It also helped to put the queried range in the response. I can see what a phrase like “next week” was resolved to. If I meant a different window, I can ask again without wondering whether there are no tasks or whether I asked for the wrong dates.
-
-## Make the add safe to hear twice
-
-An add is where a lot of integrations get messy. The bot can receive a duplicate delivery. A request can reach the app and complete just before the response is lost. The user can hit send again because there’s been no visible reply. Those are three different causes of something that can look almost identical to a chat adapter.
-
-The integration uses a stable identity for a capture and stores the result with the task rather than treating every attempt as a brand-new add. The joined tests check an exact replay and a recovery request. The useful condition is one saved task and a response that refers back to the same outcome.
+If the task insert fails, the claim rolls back with it. Otherwise the task and the completed receipt become visible together. If B finds a different fingerprint, the repository returns a capture conflict. Quietly returning the tyres receipt for a request to check the brakes would be a fairly lousy success case.
 
 {{< figure class="hermes-figure" src="integration-flow-d25f7052.svg" width="640" height="334" align="center" alt="A repeated capture ID retrieves the same receipt. No second task is created." caption="A repeated delivery can recover the first result without creating another task." >}}
 
-Here’s the distinction I like. If I send two intentionally separate messages asking for the same task, those can be two separate requests. If the same message is delivered twice, I want one result. Deduplicating by the task title would make it impossible to express the first case, and deduplicating only in process memory would lose the second case as soon as that process restarts.
+## What a receipt lets me say
 
-It’s useful to make the success message boring. “Added check the bike tyres for Thursday” needs to come from the task app’s confirmation. A formatted title and date in a chat bubble on their own don’t tell me whether the database committed anything. I’ve made enough optimistic UI to know how easy it is to skip that distinction when the happy path is going fine.
+`TestHermesCaptureConcurrentReplayAndRollback` checks that the two callers get the same ID and exactly one sees a replay. It also checks replay after credential rotation and task deletion. The replay response carries the ID and replay flag, without reissuing the original title and priority as though they were current task details.
 
-The same logic applies when an add has no recoverable answer. If the adapter cannot tell whether a write finished, “I couldn’t confirm that it was added” gives me something to work with. Asking the model to be cheerful about a retry is the fastest way I know to create a second task called *check the bike tyres*.
+That matters in chat. “I processed that message” can still be true after the task is gone. “You have an outstanding task” needs a read. And if I get impatient and type the same words in a **new** message, that has a different ID. I can still give myself two chores that way.
 
-## Two things I've learned about receipts
+## Why three days of tasks fit into 71 hours
 
-The first is that a receipt needs to answer the boring question the app already knows how to answer. Which saved task did this request refer to? In the fictional bike example I’d show the title and date. Internally there needs to be a stable reference to the resulting record so the original response and a recovered response can refer to the same thing. If I can only reconstruct what I meant to save from a prompt, I've lost the evidence for what happened.
+For a question like “what’s due Thursday through Sunday?” I want Hermes to pass two inclusive dates to `list_due_range`. The account binding supplies the timezone. The handler rejects reversed ranges and anything longer than 366 inclusive days.
 
-The second is that an idempotency check is only useful if I can test it after the original process is gone. A single-server example might keep a set of seen requests in memory. The test for restarting or retrying after the process exits would then put me back at the beginning. I like using a committed receipt because the state I'm trying to protect is already in the application. I can let the integration reconnect and ask for the result again.
+The more interesting example is the March 7 through March 9, 2026 fixture in `TestHermesDueRangeAcrossDST`. Here are its boundaries, with UTC on the left:
 
-There are also two kinds of failure worth making look different. If TodoChoo rejected the date, the assistant can say nothing was added and ask me to fix it. If a connection broke while the app might have been saving, the adapter may need to recover the result first. A suggestion like “try a different date” would be fairly useless in the second case. The date was fine. The uncertain part is whether the operation already happened.
+```text
+Mar 07 07:59:59   Mar 06 23:59:59 -08:00   out
+Mar 07 08:00:00   Mar 07 00:00:00 -08:00   in, two tasks tied
+Mar 10 06:59:59   Mar 09 23:59:59 -07:00   in
+Mar 10 07:00:00   Mar 10 00:00:00 -07:00   out
+```
 
-## A small change for the next client
+Add 72 hours to the first included midnight and I’d get an hour of Tuesday’s tasks. Instead `DueTaskRange` first narrows the scan with a deliberately wide UTC interval on `due_date`, then converts each candidate to the account’s local date for the inclusive `BETWEEN` comparison. The wide filter keeps the column usable for an index. The local comparison decides membership.
 
-I already have several ways to use TodoChoo. I wanted the new route to share the same rules for overdue and completed tasks so I wouldn't learn a slightly different calendar just to ask from my phone. The application can tell whether a task is done. Letting a model reconstruct that from old conversation context would mean asking it to guess at state the task app already owns.
+The query orders by `due_date, id` to break that midnight tie and counts matches before applying the result limit. The response includes the range, total and truncation flag. The date-only fixture comes back as March 8 with no time. Completed, undated and other-account rows don’t make the cut.
 
-The dates also make it important to show the active range in replies. A fictional conversation might start with “what’s coming up?” and narrow to Thursday. It's useful if I can ask “what about Friday?” without reposting the whole request. The interpretation can depend on the earlier turn, but the tool can still make the eventual query explicit and bounded. That made the range fixture worth more to me than a demo where the first broad phrase happened to produce the correct date.
+## When neither call reaches the handler
 
-## The handshake was its own bug
+I hit a problem before any of that SQL mattered. Hermes expected stateless MCP POSTs and refused a session ID during initialization. The scoped server now returns an empty string from `GetSessionID` so the header is omitted. I reproduced the mismatch against the real handler with a disposable database and checked the general MCP behaviour separately.
 
-I expected the more interesting defects to be in interpreting relative dates. One of the integration problems was more basic. The way the scoped MCP endpoint initialized did not agree with the way the Hermes client was using it.
+I put pairing in Account settings. The settings test keeps an existing connection manageable even when starting a new pairing is disabled. The joined fixture went from mobile settings through the Telegram adapter and Hermes tools to a disposable account, with a scripted model so I could repeat a delivery and count saved tasks.
 
-MCP over HTTP has transport details in addition to the tool argument schema. A request can contain the exact title and due date I meant, and it still has to get through the handshake and dispatch first. I reproduced that part against the real TodoChoo handler with a disposable database. The scoped endpoint’s correction and the general MCP behavior had to be checked separately. Changing one integration should not silently change what every existing client needs to do.
+I also verified live pairing and a due-task read. I’d use the fixture for the much more entertaining question of what happens if I delete a task while a retry is on its way.
 
-I also wanted a test that went beyond a request to the backend. The joined fixture used the mobile Account settings flow, the actual Telegram adapter and Hermes tool path, and a disposable TodoChoo account. The model was scripted for reproducibility. The fixture could inspect which call was actually made, then check the saved data and what happened on replay. That’s a useful test even though it does not tell me whether a live model will pick the right tool for every possible phrasing.
-
-The joined date-range checks included normal wording and explicit dates. I also needed invalid arguments and account isolation checks at the backend. If the language test passes, I know one way of asking worked. If the backend check passes, I know the application enforced the same rules even when the caller supplied a request I didn’t expect.
-
-## What I checked after it was connected
-
-I verified a live pairing through the application and exercised a due-task read through the running integration. I used the fixtures for the collision and replay cases, where I could choose exactly which request was duplicated and prove the resulting row count. Those are different kinds of evidence. The live path tells me the components can actually reach each other. The fixture tells me why a particular bad delivery order does not create duplicates.
-
-I also keep the earlier TodoChoo voice-capture work separate in my head. Transcribing a note, choosing a task tool, writing a task, and acknowledging the result are different steps. If the words were transcribed correctly and the task never saved, that’s a write problem. If the task was saved and the chat reply got lost, that’s a delivery problem. These are easier to debug when I can tell which part succeeded.
-
-- [TodoChoo build journal](/posts/todochoo/)
+- [How Hermes deduplicates voice notes before transcription](/posts/hermes-telegram-voice/)
 - [MCP tool specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - [Hermes integration series](/posts/hermes/)

@@ -1,7 +1,7 @@
 ---
-title: "ESP32 Commute Display"
+title: "Computing leave-by times on an ESP32-S3 with Google Routes"
 date: 2026-07-18
-summary: "i got tired of checking three transit apps every morning"
+summary: "Why I subtract the first walk, keep the last transit arrival and ask for the next trip a minute after boarding."
 tags: ["ESP32", "E-Ink", "C++", "APIs", "Hardware"]
 author: "Sean"
 showToc: true
@@ -9,7 +9,7 @@ TocOpen: false
 draft: true
 hidemeta: false
 comments: true
-description: "using an esp32 and google routes to tell me when to leave home"
+description: "Tracing a multi-transfer itinerary through an ESP32 sketch and onto a three-color WeAct e-paper display."
 disableShare: false
 disableHLJS: false
 hideSummary: false
@@ -26,123 +26,60 @@ cover:
   hiddenInSingle: true
 ---
 
-My morning commute has several legs, which means checking one transit app is apparently not enough.
+The train leaves at 8:00. If my display says I can leave home at 8:00, I’ve built a very nice little machine for missing trains.
 
-I need to know when to leave home, which train I should catch, and whether that train actually lines up with the final bus. Doing this every morning on my phone was not difficult, but it was annoying enough that I decided to spend significantly more time building a dedicated device instead.
-
-Very reasonable behavior.
-
-The result is an ESP32-S3 commute display using a 2.9-inch black / white / red e-paper panel.
-
-This post follows one refresh cycle: the device wakes, fetches just enough data to make a decision, redraws the paper, and goes back to sleep.
-
-## Why stale e-paper data is dangerous
-
-The screen gives me the next three complete commute options:
-
-1. when to leave home
-2. the matching transit line
-3. the expected arrival time
-4. the last successful refresh time
-
-I show the important times in red because the display only has three colors and I might as well use the exciting one.
-
-The device asks for successive complete transit routes, then subtracts the initial walk from each departure to compute the time I actually need to leave home.
+I got tired of checking three transit apps to see whether the train lined up with the final bus. So naturally I spent significantly more time putting an ESP32-S3 behind a 2.9-inch WeAct e-paper panel. The question that matters when debugging a row is **which departure did I subtract the walk from, and which arrival am I printing next to it?**
 
 ![ESP32 commute display pipeline](commute-pipeline.svg)
 
-## Fetching three complete commute options
+## Five steps, one row
 
-The current build uses the Google Routes API for the complete transit itinerary.
+Here’s a fictional itinerary, using local times for readability. `fetchOne()` in `bus-esp32.ino` reads the steps of the first leg of the first route. Watch what happens to the arrival column as it goes.
 
-Google's response can be pretty large compared to what an ESP32 actually needs, so I use a field mask and only parse the relevant itinerary data.
+| Step | Time or duration | Accumulated approach | Saved departure | Saved arrival |
+|---|---|---:|---:|---:|
+| Walk to station | 420 seconds | 420 s | none | none |
+| Train T | 08:00 to 08:22 | 420 s | 08:00 | 08:22 |
+| Walk to bus | 180 seconds | 420 s | 08:00 | 08:22 |
+| Bus B | 08:30 to 08:45 | 420 s | 08:00 | 08:45 |
+| Walk to office | 240 seconds | 420 s | 08:00 | 08:45 |
 
-The program requests the first route, moves the requested departure time just past that result, and repeats until it has up to three genuinely successive options. It also checks that the response contains a usable transit step before treating the timestamps as a commute.
+The row reads **07:53 T -> 08:45**. That’s a slightly weird combination: the name belongs to the train, the arrival belongs to the bus. I want the name of the thing I have to catch first and the time I get off the last one. If I’m checking whether I can make an 08:47 meeting, though, I still have four minutes of walking to do. The row doesn’t tell me that.
+
+`foundTransit` acts as a latch. Until it flips, every non-transit step contributes its `staticDuration` to `walkBefore`. The first transit step supplies the departure and line (short name preferred). Every transit step overwrites the arrival. The last bit of arithmetic is literally:
+
+```cpp
+o.leaveEpoch = o.depEpoch - walkBefore;
+```
+
+There’s no extra time in there for finding my keys. Adding up *all* the walking instead would give 07:46, which accidentally buys me a buffer for entirely the wrong reason.
+
+## The second request starts at 08:01
 
 {{< figure src="successive-routes.svg" width="760" align="center" alt="Successive route query sequence where each request begins after the previous departure and complete itineraries become leave-by times" caption="Moving the next request past the previous departure avoids showing three nearly identical versions of the same trip." >}}
 
-The actual loop is small because the interesting behavior is encoded in the next departure time, not in a huge response object:
+`fetchOptions()` starts with the device clock. After each usable result it sets `after = o.depEpoch + 60` and calls `fetchOne()` again, up to three results. The next request uses a UTC timestamp. In the example that’s the instant corresponding to 08:01 local, not 07:54. Starting at 07:54 could still leave time to catch the same train via a shorter approach.
 
-```cpp
-https.addHeader("X-Goog-FieldMask",
-  "routes.legs.steps.travelMode,routes.legs.steps.staticDuration,"
-  "routes.legs.steps.transitDetails");
+There’s a cost to advancing that far. Imagine an 08:06 train with the same seven-minute walk. I could leave home at 07:59 for that one, but by 08:01 I’m already too late. These are successive route suggestions, not an exhaustive timetable. The loop doesn’t compare trip IDs either.
 
-int fetchOptions(Option out[], int maxN, String& err) {
-  time_t after = time(nullptr);
-  int n = 0;
-  for (; n < maxN; n++) {
-    String e;
-    Option o = fetchOne(after, e);
-    if (!o.ok) {
-      if (n == 0) err = e;
-      break;
-    }
-    out[n] = o;
-    after = o.depEpoch + 60;
-  }
-  return n;
-}
-```
+On the ESP32 I cut the response down twice. The Google Routes field mask asks for step mode, static duration and transit details. An ArduinoJson filter then retains just the timing and line fields I need from those details. The distinction matters because `https.getString()` de-chunks the response into a `String` **before** parsing. The filter saves space in the JSON document, but the whole masked body still has to fit.
 
-The field mask bounds the JSON; advancing by sixty seconds forces the following request past the route I already displayed.
-
-This was one of those places where microcontrollers make waste very obvious. On a server, downloading a massive JSON response and ignoring 99% of it is merely ugly. On an ESP32, it can just run out of memory and die.
-
-## What actually fits on the 296 × 128 e-paper screen
+## What I’d check on the paper
 
 {{< figure src="commute-display-output.svg" width="700" align="center" alt="Faithful redraw of the ESP32's 296 by 128 pixel e-paper output, showing three leave-by times with line and arrival details" caption="A redraw of the actual drawScreen() output: one header, one divider, and three route rows. The sample times are fictional; the layout is not." >}}
 
-The display has no scroll view, notifications, or hidden detail page. Whatever does not fit on the 128×296 panel effectively does not exist.
+The SSD1680 panel is 128 × 296, rotated for three rows. `drawScreen()` clips the line label to ten characters. I get one exciting color, so red means the leave time is at most 300 seconds away **at draw time**. Here are the boundary cases I’d use to check the sketch by hand:
 
-That constraint produced a useful priority order:
+- Draw the example at 07:47:59 and the leave time is black. Draw at 07:48:00 and it’s red. Draw at 07:54 and it’s still red. There’s no lower bound on that comparison.
+- Give the first request only walking steps and I get `no transit leg` on the diagnostics page. A zero first departure fails the same check. An invalid final arrival doesn’t get an equivalent check.
+- Give the second request only walking steps and I get one perfectly normal row. `fetchOptions()` only copies the error out if the first request failed. I can’t tell from one row whether I ran out of service or the second lookup broke.
 
-1. **Leave-by time** gets the largest type because it answers the immediate question.
-2. **Transit line and arrival** sit beside it as enough context to distinguish the options.
-3. **Refresh time** stays small but visible so stale data cannot masquerade as current advice.
-4. **Urgency** uses the one accent color instead of another icon or sentence.
+## When the clock in the corner stops changing
 
-I render a dedicated diagnostic screen when the route cannot load. Wi-Fi, clock state, and a bounded error message are more useful there than leaving a blank panel. E-paper preserves the last frame, which is wonderful for power and dangerous for trust: without an updated timestamp, a perfectly crisp old commute can look authoritative all morning.
+I’d check the boot sequence before blaming Google. The sketch initializes SPI and resets the panel **before** connecting to Wi-Fi. Leaving the control pins floating during connection can wedge the panel so the refresh returns immediately without drawing. On e-paper that looks remarkably like a successful refresh of yesterday’s commute.
 
-The UI is therefore less like a tiny transit app and more like a physical status report. It shows the decision, the minimum evidence behind it, and whether that evidence is fresh.
+The header is the draw time, or `--:--` without a synced clock. After drawing, the panel hibernates and the ESP32 deep-sleeps for 180 seconds. That’s sleep time, not a precise three-minute interval between frames. The next boot still has to connect, fetch and redraw.
 
-## Refresh timing, deep sleep, and debugging
+`TEST_MODE` is enabled in this sketch. It bypasses the weekday window but still sleeps, even after diagnostics. With the schedule enabled, an off-hours boot sleeps until the next window **without drawing**. That leaves the previous frame visible. The schedule check also runs before diagnostics, so an unsynced clock can send the board straight back to sleep.
 
-The display refreshes every three minutes during the weekday morning window.
-
-Outside of that schedule, it shows a calm off-hours page and deep-sleeps until the next active period.
-
-This saves power, reduces API calls, and avoids flashing the e-paper screen all night for absolutely no reason.
-
-Errors behave slightly differently. If an API request fails, the device keeps USB debugging available so I can see what happened, then restarts and retries later.
-
-There is also a test mode which fetches once and stays awake. This was essential because trying to debug a microcontroller which immediately goes to sleep is a really good way to lose your mind.
-
-## Hardware and security tradeoffs
-
-The hardware is:
-
-1. ESP32-S3
-2. WeAct 2.9-inch black / white / red e-paper display
-3. SSD1680 controller
-4. 128x296 resolution
-
-E-paper is perfect for this because the screen keeps the last successful result visible without constant power. It also does not glow or animate, which forced me to keep the information simple.
-
-The repository contains placeholders for Wi-Fi, API keys, and the home address. None of those values are committed.
-
-One security compromise is still documented: the current hobby build disables TLS certificate verification for the API calls. The better version should install and maintain the correct root certificates.
-
-It is not ideal, but hiding the problem inside the code would not make it safer. At least it is very clearly listed as something I need to fix before pretending this is a hardened device.
-
-## Why I built a display instead of opening another app
-
-Yes, I could look at my phone.
-
-But the nice part about this screen is that it is ambient. I can glance at it and immediately know whether I should leave now or whether I have time to continue drinking coffee.
-
-I think smart displays are usually filled with way too much information. The actual work in this project happens behind the scenes so the final screen can show less.
-
-Three commute options. One decision. No app to open.
-
-Honestly, this might be one of the most practically useful tiny things I have built.
+One thing I still need to fix: the Routes client calls `setInsecure()`. I need certificate verification with a maintained trust root before I’d trust that connection. In the meantime the first thing I look at over coffee is the little clock, then the big red number.

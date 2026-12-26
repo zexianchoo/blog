@@ -1,7 +1,7 @@
 ---
-title: A Beginner's Guide to Homelabbing
+title: "My first homelab: Docker, Caddy and a Cloudflare Tunnel"
 date: 2025-09-16
-summary: Welcome... to a huge time and money sink
+summary: "How to get Glance off a spare laptop and behind a hostname, testing each hop before publishing it."
 tags: ["Homelab"]
 author: "Sean"
 showToc: true
@@ -9,7 +9,7 @@ TocOpen: false
 draft: false
 hidemeta: false
 comments: true
-description: "Terraform + Docker + Cloudflare is all you need"
+description: "A Terraform and Docker walkthrough with a loopback-only Caddy listener, a locally managed tunnel and tests for routing failures."
 # canonicalURL: "https://canonical.url/to/page"
 disableHLJS: true # to disable highlightjs
 disableShare: false
@@ -33,213 +33,122 @@ editPost:
     Text: "Suggest Changes"
     appendFilePath: true 
 ---
-## What is a homelab and why should I build one?
+I started with an old laptop and Glance. Total hardware spend: nothing. The question that makes this a pretty good first homelab project is **why can I open the dashboard on the laptop but get a 502 through my domain?**
 
-The beginning of this article details high level considerations of what is a homelab, when to build one etc. If you are looking to go straight to the terraform + docker guide, skip ahead!
+There are actually three different places in this setup where I could type `localhost` and mean three different machines, all on the same laptop. Let's build it from the inside out.
 
-### What is a homelab?
+## Before buying a server
 
-A homelab is a personal, self-contained environment set up at home for hosting various services. The power of homelabs come from the infinite customizability and differen open source apps you can run.
+A homelab is just somewhere I can run my own services and break things on my own time. A [Raspberry Pi](https://www.raspberrypi.com/products/raspberry-pi-4-model-b/) is an option. I'm expanding to [a NAS](https://www.bee-link.com/products/beelink-me-mini-n150) for storage. I'd pick based on electricity, noise, portability and how many drives I actually want to add. On a laptop, check cooling and what closing the lid does before wondering why everything disappears at night.
 
-### Features
+I like [awesome-selfhosted](https://github.com/awesome-selfhosted/awesome-selfhosted) for ideas. [Tailscale](https://tailscale.com/) with [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) for DNS filtering and [Immich](https://immich.app) for photos are a lot more useful to me than a demo page. They're also much less fun to lose. Start with disposable data. Before importing photos, aim for three copies on two kinds of media with one off-site, and try restoring some files.
 
-Homelabs give you the power to run many incredible self-hosted, and open source applications. These applications often rival or come close to their paid counterparts, while also giving you the autonomy and control over your own data. 
+Two setups I liked:
 
-However, with great power comes great responsibility, and the journey to create a secure, highly available homelab is always a fun challenge which pushes you to the limits of your coding ability.
-
-I highly recommend anyone that is interested in SRE, DevOps, or even cloud engineering play around with using an old laptop or computer as a homeserver to get a feel for the enourmous power at your fingertips as a developer.
-
-### Costs
-
-Homelabs come in all sorts of shapes and sizes. From the humble Raspberry Pi which you could get for less than 50USD (https://www.raspberrypi.com/products/raspberry-pi-4-model-b/), to insane NAS towers costing upwards of a few thousand dollars, homelabs cater to a vast majority of budgets and goals.
-
-I technically paid nothing for my first homelab, as I started off using my old laptop as the server on which I ran my own homelab, and I am now expanding to my purchasing my own NAS and storage (https://www.bee-link.com/products/beelink-me-mini-n150)!
-
-### Choosing your homelab infrastructure
-For a few words of guidance on what to choose to run your homelab, what I typically look for are as follows:
-- Electricity costs
-- Upgrade potential
-- Noise 
-- Portability
-
-Admittedly, laptops aren't designed to run 24/7, and systems such as the thermal management were not built with running a server in mind. Despite that, you can always start off with using a laptop as your first homelab, while ensuring consistent backups and duplication following the 3-2-1 backup rule.
-
----
-
-## Open Source App Recommendations
-
-https://github.com/awesome-selfhosted/awesome-selfhosted
-
-I don't think I need to elaborate much on the vast potential of different services and applications that you can self host to improve your life. From blocking ads on the go (https://tailscale.com/ + https://github.com/AdguardTeam/AdGuardHome), to a photo management solution similar to Google Photos (https://immich.app), the posibilities are nigh endless.
-
-Check out some homelab setups on reddit for some inspiration:
 - https://www.reddit.com/r/selfhosted/comments/1lv8acd/2_years_self_hosted_finally_proud
 - https://www.reddit.com/r/homelab/comments/1kw4kp0/made_a_diagram_of_my_homelab_what_do_you_guys
-
 
 <!-- This is my current homelab setup (work in progress):
 ![Homelab Diagram](homelab.png) -->
 
----
+## Get a host you can afford to break
 
-## Terraform + Docker setup for your first Homelab
+If you already have [Docker](https://docs.docker.com/get-started/) working, skip the OS install. I like Ubuntu or Debian. For dual boot with Windows:
 
-I recommend that beginners start with just a simple Terraform and Docker set-up as it is a lot less complicated than something like kubernetes, or even proxmox virtualization.
+1. Back up first, save any disk recovery keys separately and make sure you can recover Windows. Flash an [Ubuntu Server LTS ISO](https://ubuntu.com/download/server) to a spare USB drive with [Etcher](https://etcher.balena.io/). Double-check the target. Flashing erases it.
+2. In Windows Disk Management (`diskmgmt.msc`), shrink the existing volume. Leave the freed space **unallocated**. Don't format it as NTFS.
+3. Boot the USB from the firmware boot menu. Use manual storage setup, identify the disk by size and model, and allocate Linux storage in the free space. A Windows drive letter won't help here. Stop if the proposed changes erase the disk or format existing Windows or EFI partitions.
+4. After installation, check that both systems still boot. Only the running OS can serve your dashboard.
 
-I assume that most of you already know what Docker and Containerization is. If you dont, you can refer to many guides online on what it is and how Docker works (https://docs.docker.com/get-started/).
+The videos I referred to for [partitioning](https://www.youtube.com/watch?v=pXUemLOEv9I) and [installation](https://www.youtube.com/watch?v=GXxTxBPKecQ) are visual references, not disk layouts to copy.
 
-Terraform, however, might be something that isn't publically as well known. In simple words, Terraform is a Infrastructure-as-Code (IaC) tool, which means that users can write out plans for the terraform operator to spin up both software (docker containers) or hardware (literal instances in aws). 
+## Terraform describes the containers, not their contents
 
-In our case for the homelab, we will use Terraform as it allows us to have well defined plans detailing what containers to spin up, as well as the potential environment variables that you want passed into the docker container.
+I made [an example repo](https://github.com/zexianchoo/example-homelab-terraform) to fork. Install [Docker Engine](https://docs.docker.com/engine/install/), [Terraform](https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli) and [Terragrunt](https://terragrunt.gruntwork.io/docs/getting-started/install/). You don't need AWS for this.
 
-This menas that if you ever shift your set up to another server, you can always readily spin up the server with just a few lines of code and commands.
+In that layout I use `infra-live` for Terragrunt inputs and `infra-modules` for reusable Terraform definitions. Trace a unit's `terragrunt.hcl` back to its module before applying it. Check `global-vars.yml` for host-specific paths. Keep credentials, local `env-vars.yml` values, plans and state out of Git. A private repo isn't a secret store. Been there.
 
-## Cloudflare
+For this worked example, adapt the modules to produce the following **illustrative target**, not a literal file to paste into Terraform:
+
+| Process | Where it runs | What it needs to reach |
+| --- | --- | --- |
+| Glance | Docker container | Listen on the container interface on port 8080, no published host port |
+| Caddy | Docker container on the same user-defined Docker network | Resolve `glance` by network alias and listen on container port 80 |
+| cloudflared | Directly on the host | Connect to Caddy via the Docker port mapping `127.0.0.1:8081:80` |
+
+In each relevant unit directory, run `terragrunt plan`, review the proposed networks, mounts and port bindings, then `terragrunt apply` for just the units you intend to create, dependencies first. I wouldn't apply every service in a fork just to get a dashboard. Check `docker ps` against the table. In particular, publishing on all interfaces would let other clients bypass the tunnel.
+
+Terraform can recreate a container on a new host. It won't magically copy the files in `./volumes`. Check each bind mount's actual source path and back that up separately.
+
+## Give Caddy one hostname
+
+In my example layout the host file is `./volumes/caddy/caddy-config/Caddyfile`. Check that it's mounted where Caddy reads its configuration. Here's the whole illustrative site block. Substitute your hostname throughout this guide.
+
+```caddyfile
+http://glance.example.com {
+    reverse_proxy glance:8080
+}
+```
+
+Load the file in Caddy, then test **from the laptop**, before touching DNS:
+
+```bash
+curl -i -H 'Host: glance.example.com' http://127.0.0.1:8081/
+```
+
+Look for Glance content, not just a successful status. The TCP connection goes to Docker's published port. The HTTP `Host` header selects the Caddy site. Caddy opens a second connection to `glance:8080`.
+
+Here's the bug I'd deliberately try on a disposable setup: change the upstream to `127.0.0.1:8080` and reload. That's Caddy's own loopback, not Glance's. With nothing listening there, expect a proxy error and a refused connection in Caddy's logs. Put `glance:8080` back. If you see a name lookup error instead, check the shared network and alias. If the initial curl itself can't connect, check the host port mapping and Caddy startup first.
+
+## Add the tunnel last
 
 ![Cloudflare Diagram](cloudflare.png)
 
-People have a serious love hate relationship with Cloudflare. On one hand, it defeats the purpose of having full autonomy since your traffic fully passes through Cloudflare's proxies when you use their tunnel service. On the other hand, the cloudflare tunnel allows you to not need to forward any ports, and effectively masks your ip from the rest of the world when you run a publically accesible home server.
+I picked Cloudflare because `cloudflared` connects **out** to the edge. I don't need to forward an inbound router port. The tradeoff is that Cloudflare can see the proxied HTTP traffic. For a private dashboard I'd use a VPN like Tailscale or WireGuard, or configure an access policy before publishing and verify an unauthenticated browser is denied. A tunnel alone doesn't authenticate visitors.
 
-In addition, cloudflare also provides DDos protection, caching, as well as a fast backbone network that may route traffic faster than if we just relied on BGP through other routers.
-
-Not to mention, Cloudflare also had a data breach in 2023, which is always a cause for concern as a lot of your own personal data and information could be leaked.
-
-There are many pros and cons, but I decided to start off this guide with using Cloudflare since it is easily accessible, and also easy to set up, while being decently secure, so there are less opporutunities for security screw ups.
-
-When you feel like you are ready, you could look into tailscale or wireguard as a way to securly expose your private services over your own VPN. I will also be making a guide on tailscale in the future.
-
-# Terraform + Cloudflare guide
-
-## Setting up Cloudflare
-
-We will be looking to use cloudflare tunnels because it masks your ip. Your server runs a small piece of software called cloudflared. This software creates a connection to Cloudflare's edge network, forming a secure tunnel. When a user visits your domain (e.g., yourwebsite.com), the DNS record will point to Cloudflare. Traffic to your domain will be routed to a Cloudflare edge server which is then sent through the tunnel that your server established. The traffic flows from the Cloudflare edge server directly to your server via this secure connection. 
-
-Sign up for cloudflare here, and make an account. https://dash.cloudflare.com/sign-up
-
-## Getting a domain
-
-I recommend porkbun.com for a domain because they are generally cheaper. You can pick domains with weird top-level domains (TLDs) because they are generally cheaper. However, a weird tld may have an impact on your search engine optimization (SEO) if you are looking to run a business with your homeserver. In addition, a future consideration would also be your domain reputation / filtering if you are ever thinking of hosting an (Simple Mail Transfer Protocol) SMTP server, but it really isnt a huge factor.
-
-There are a multitude of other places you can get domains too, so do your own research for your favorite domain name!
+[Create an account](https://dash.cloudflare.com/sign-up) and add a domain you control. I like porkbun.com. Check renewal costs too.
 
 ![Onboarding](cloudflare_onboard.png)
 
-## Setting up DNS Nameservers (NS):
-
-Cloudflare provides an excellent onboarding process, so if you follow it you should most probably be fine. One of the key things is ensuring that you update the nameservers to be cloudflare here:
+Copy any existing DNS records you depend on, including mail records. Set the assigned Cloudflare nameservers at the registrar and wait for the zone to become active.
 
 ![Porkbun](porkbun.png)
 
+Install [cloudflared](https://pkg.cloudflare.com/index.html). Pick **one** management method. The [remote tunnel guide](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel/) uses dashboard configuration and a connector token. For that route set the origin to `http://127.0.0.1:8081` and skip the local YAML. A [scoped API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) for automating DNS is a different credential again.
 
-It may take up to a day for your domain to migrate to cloudflare NS. in the meantime:
+I prefer a locally managed `config.yml`. On the host, authorize the CLI and create a named tunnel. Example commands for a new tunnel:
 
-## Setting up your homeserver:
+```bash
+cloudflared tunnel login
+cloudflared tunnel create dashboard
+```
 
-You are presented with a huge amount of choices:
-- proxmox ve
-- linux based servers
-- windows servers
-- red hat images 
+Use the resulting UUID and actual tunnel credentials file path below. Protect the login certificate and credentials file. Neither belongs in the repo.
 
-so on and so forth. You technically do not need to change your OS or partition for a new OS, but i highly recommend starting off with ubuntu or debian just because they are usually very highly supported.
-
-If you wish to stick with Windows (or whatever you have), you can skip to the next section. I will be describing how to dual boot ubuntu below:
-
-1. Install BalenaEtcher https://etcher.balena.io/
-2. Download the ISO for ubuntu https://ubuntu.com/download/server (generally pick a LTS (long term support) iso, its stable)
-3. Flash the OS onto an external disk like a USB using Balena Etcher
-4. Right-click the Start button and select Disk Management from the menu. You can also press Windows + R, type diskmgmt.msc, and hit Enter.
-5. Find a partition which has empty space for the server. I recommend at least 100GB, and if you really need to keep files on the windows partition, you can mount the windows partition into the linux filesystem later on to access the files.
-6. Shrink the partition by right clicking on it and format it as NTFS.
-I highly recommend following this video: https://www.youtube.com/watch?v=pXUemLOEv9I
-7. Take note of the disk letter. 
-8. Search for whatever your manufacturer's button is to enter BIOS on restart
-9. Plug your USB in and restart your computer. spam that button you found in step 8.
-10. Go into BIOS, change the boot order to boot from the USB
-11. Start the Ubuntu Installer and select the empty partition you made earlier, and run the installer. Do not yank the USB at any point.
-12. Now you are done!!! There are many guides on youtube that you walk you through this process
-
-Such as: https://www.youtube.com/watch?v=GXxTxBPKecQ
-
-## Homeserver set up:
-
-1. Make a gh repo to track your homeserver infra. Usually, you can leave this as private because you may accidentally leak api keys (been there done that). 
-I made an example gh repo that you can fork to get a head start:
-
-https://github.com/zexianchoo/example-homelab-terraform
-
-2. install terraform and terragrunt and docker, https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli, https://terragrunt.gruntwork.io/docs/getting-started/install/, https://docs.docker.com/engine/install/
-3. Get a cloudflare api key. https://developers.cloudflare.com/fundamentals/api/get-started/create-token/ and put it into `env-vars.yml`
-4. Set up the rest of `global-vars.yml`
-5. Now, install cloudflared https://pkg.cloudflare.com/index.html
-6. Now, set up a cloudflared tunnel following this guide: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel/
-
-7. I tend to prefer having my own config.yml, which i run 
-`cloudflared tunnel --config config.yml run <tunnel_name>`
-
-The config.yml looks something like this:
-
-``` yaml
-#config.yaml
-tunnel: {tunnel UUID}
-credentials-file: /path/to/cred/file
-
+```yaml
+tunnel: <tunnel-uuid>
+credentials-file: /path/to/<tunnel-uuid>.json
 ingress:
-  - hostname: '{subdomain}.{domain}'
-    service: http://{local_ip}:{port}
-  - hostname: {subdomain}.{domain}
-    service: http://{local_ip}:"{port}"
-    originRequest:
-      httpHostHeader: {subdomain}.{domain}
-  - hostname: "*.{domain}"
-    service: http://{local_ip}:80
+  - hostname: glance.example.com
+    service: http://127.0.0.1:8081
   - service: http_status:404
 ```
-the creds file should have been populated in your set up earlier in step 6.
 
-The last http_status:404 is mandatory. The tunnel UUID should be visible on the cloudflare dashboard, as well as during the setup in step 6.
+The last rule catches unmatched requests. I don't need a wildcard or a `Host` override. Validate the rules and run the connector in the foreground while testing:
 
-Now, there should really only be one hostname, which is `*.yourdomain.com`, with the service pointing to localhost:80. This is because we will be installing caddy as a reverse proxy to route all traffic to their respective containers.
-
-### What about HTTPS?? why are we using port 80???
-TLS will be terminated at the cloudflare tunnel, and all of the networking from then on will be local to your homeserver, so TLS is not required. If you really want HTTPS wihtin your homeserver (which is completely valid), you will have to install cloudflare certs on all of your containers (or just caddy), and route your requests to :443 instead.
-
-# Reverse Proxy set up:
-I started off with caddy since it is simpler, and i also provided a caddy image which auto-issues certs for HTTPS within the homeserveri fy ou want it. You can also explore other reverse proxies, like nginx and traefik.
-
-Navigate to infra-live and run `terragrunt run-all apply`. This will spin up all of the containers listed within infra-live directory with a terragrunt hcl within them, which points to the terraform modules in infra-modules directory.
-
-After it spins up, you should see that the docker containers will have created their mounts in the volumes directory (./volumes)
-
-navigate to ./volumes/caddy/caddy-config/Caddyfile
-
-## Caddyfile
-The caddyfile is the most important place to route all traffic. It is what tells caddy which routes are valid and which routes are not, as well as which are the port numbers each subdomain points to.
-
-The simplest config is as follows: 
-``` yaml
-{
-http://glance.yourdomain.com {
-	reverse_proxy http://127.0.0.1:8080
-}
+```bash
+cloudflared tunnel --config config.yml ingress validate
+cloudflared tunnel --config config.yml run dashboard
 ```
-This tells caddy that if it receives any traffic for the domain `glance.yourdomain.com`, it will route it to localhost port 8080, which should be where glance exposes its port.
 
-## Cloudflare DNS dashboard
+For the local setup, add a proxied CNAME for `glance` pointing to `<tunnel-uuid>.cfargotunnel.com` in Cloudflare DNS. Don't add a duplicate if a route already created it.
 
-One last thing you have to ensure is to got to your domain on cloudflare and click on the DNS tab.
+### Wait, why HTTP?
 
-There, create a new CNAME record, with subdomain being `glance` and target being `<your_tunnel_uuid>.cfargotunnel.com`. Remember the `cfargotunnel.com` suffix for the cloudflare argo tunnel, and to ensure that the proxy status is set to be on (i.e. orange)
+Browser HTTPS terminates at the edge. The connector has its own encrypted tunnel to Cloudflare. The connector-to-Caddy hop and the Docker upstream here use HTTP. That's a choice for this single-host exercise, not end-to-end TLS. If you move the origin across an untrusted network, configure HTTPS with certificate verification for that hop too.
 
-## Conclusion:
+### Does the whole thing work?
 
-The link is now complete!!
+Open the real hostname over HTTPS as an authorized visitor. If the local curl still serves Glance but the public request fails, check DNS, connector status and the matched ingress rule. Look for the request in Caddy's access log if enabled. No corresponding request? Check whether the connector can reach its origin before changing Glance. Moving `cloudflared` into Docker, for instance, changes what **its** `127.0.0.1` means too.
 
-The request will now travel from User -> cloudflare edge server -> cloudflare tunnel -> caddy -> glance container.
-
-And with that, you have created your own home server!! 
-
-Feel free to add other docker containers you may want, and update the different configurations on dash.cloudflare.com as well as the Caddyfile, and run `terragrunt run-all apply`.
-
-There is so so so much more that I can get into, but I hope that this little guide served as a great starting resources for anyone that has a spare laptop and a love for building!
-
+Finally close the foreground connector and notice what still works locally. Set it up as a managed service with access to the right config and credentials before relying on it after a reboot. That's my bar for adding the next app: I know which part I just broke, and I can still get to the dashboard without it.

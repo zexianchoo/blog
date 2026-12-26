@@ -1,8 +1,8 @@
 ---
-title: "Which Jcode tab was that again?"
+title: "Mapping Herdr panes to Jcode sessions without clobbering tab names"
 date: 2026-12-21
-summary: "I taught Herdr to name my terminal tabs after the first thing I asked Jcode."
-description: "Adapting an auto-title plugin for Jcode, tracking a pane back to its session and leaving my handwritten labels alone."
+summary: "I used foreground process IDs to find the right Jcode prompt, then had to recover when a pane rename succeeded and the tab rename failed."
+description: "How my Herdr plugin resolves ambiguous client mappings, reads Jcode’s session journal and reconciles partially applied titles."
 tags: ["Jcode", "Herdr", "JavaScript"]
 author: "Sean"
 draft: false
@@ -11,52 +11,81 @@ cover:
   alt: "A pointer selects among terminal tabs marked with sound, display and Bluetooth icons."
 ---
 
-I’d like to say I keep one terminal tab open per project. I have multiple tabs open for the same project, running the same program, in the same directory.
+Two terminals, same repository, same working directory, same executable. One Jcode session is fixing Bluetooth output on my Raspberry Pi monitor. The other is working on AirPlay seeking. Both tabs say `aoc-media-control`.
 
-Very helpful when I’m looking for the one fixing Bluetooth.
-
-I use Herdr to organise my terminals and Jcode to work on the code. If I’ve got one session working on the audio output for [my Raspberry Pi monitor](/posts/aoc-media-control/) and another on AirPlay, the name of the repo tells me precisely nothing. The first message I sent each session, on the other hand, would make a pretty decent label.
-
-So I made a local Jcode fork of [zhangzujian’s auto-title plugin](https://github.com/zhangzujian/herdr-auto-session-title). Here’s the sort of thing I wanted, with made-up prompts:
+The first prompt in each session would make a much better label. I forked [zhangzujian’s auto-title plugin](https://github.com/zhangzujian/herdr-auto-session-title) locally to try it. Here’s the result I wanted, with example prompts:
 
 {{< figure src="tabs.svg" width="640" height="328" alt="Two numbered tabs in the same project become Bluetooth output and AirPlay seeking." >}}
 
-## Finding the right chat was harder than naming it
+The title generator is 31 lines of JavaScript. The part that decides whether it’s allowed to rename anything takes considerably more explaining.
 
-Herdr knows which pane I’m looking at. Jcode knows what I typed. I need to get from one to the other without picking a session just because it happens to be the most recently updated one.
+## Joining a pane to a conversation
 
-That would actually be a pretty funny bug. Whichever agent was busiest would get to name all my tabs.
+Herdr sends events when it detects an agent, when I focus a pane and when the agent changes state. For a lifecycle event I use the pane ID in the event payload first. An inherited `HERDR_PANE_ID` can describe the process environment rather than the pane that just changed. For a manual refresh I use the explicitly selected pane.
 
-When I have a session ID I can use it directly. Otherwise the plugin looks at the foreground Jcode clients for that pane and checks their process IDs against Jcode’s local client-to-session mappings. The interesting case is when more than one client shows up.
+I ask `herdr pane get` for that pane. If it has an `agent_session` with a value I already have a session ID or a path. Otherwise, when Herdr identifies Jcode, I use the foreground processes from `herdr pane process-info`. Here’s a fictional example of the join:
 
-| Foreground clients point to | What I do |
-| --- | --- |
-| A and A | Use A. It’s the same conversation. |
-| A and B | Leave the pane alone. |
-| Nothing I can resolve | Try again on a later event. |
+```text
+pane 7 → foreground PID 4123 → client_sessions/4123 → session_audio
+       → foreground PID 4150 → client_sessions/4150 → session_audio
+pane 8 → foreground PID 4200 → client_sessions/4200 → session_seek
+```
 
-Once I’ve got a session, I can read its saved snapshot. If the message hasn’t made it into the snapshot yet, there’s also an append journal. I skip the session context at the top. Otherwise there’s a very real possibility I’ve built a plugin that tells me what day it is.
+The mapping files live under Jcode’s home directory. I filter for Jcode executables, check the PIDs and collect the valid mapped IDs in a `Set`. A process can exit between the process listing and the file read, so a missing mapping contributes nothing.
 
-## I started another Jcode to name my Jcode
+```js
+if (sessions.size !== 1) return null;
+return {
+  agent: "jcode", source: "jcode:client-pid",
+  kind: "id", value: [...sessions][0]
+};
+```
 
-Yes lol.
+Pane 7 has two clients and one answer. If the second mapping pointed at `session_seek` instead, I’d have two answers and no title. Picking the most recently modified session would let whichever agent was busiest name both tabs.
 
-I run a small Jcode request with Luna, JSON output and `--tool-profile none`. It gets up to 2,000 characters of the first real user prompt. No subsequent messages, terminal output or giant stack trace from half an hour later. If generation fails I can still clean up the original prompt and use that.
+Detection sometimes beats creation of the mapping file. On a fresh detection event I retry up to 20 times with a 100 ms sleep between reads. That’s about two seconds of sleep, plus the time spent calling Herdr. I don’t put that delay on every focus event.
 
-There’s a catch worth mentioning if you’re thinking of doing this. The prompt excerpt goes to the configured model provider and Jcode can save the title request as a session. Turning off tools doesn’t make it an offline operation. And whatever ends up in the tab is visible to anyone I’m sharing my screen with.
+## Reading the first prompt while the session is still being written
 
-I strip the Herdr environment variables from the child and disable hooks, MCP and auto-poke. I want a few words back. I don’t need the little guy getting involved in the Bluetooth problem.
+The snapshot and append journal solve different timing problems. I start with the session’s `.json` file. If it’s absent or doesn’t parse yet, I leave the operation pending. If it **does** parse but contains no usable prompt, I look at the sibling `.journal.jsonl` file.
 
-## Actually, I liked the name I gave it
+Each journal line can contain an `append_messages` array. I parse the lines independently so a half-written final line doesn’t invalidate earlier messages. In both places I use the same selection rule:
 
-Say the plugin calls the tab *Bluetooth output*. I rename it *DON’T CLOSE*. Now the pane goes idle and Herdr fires another event.
+1. Look for a user message without a separate display role.
+2. Join text blocks, strip system reminders and collapse whitespace.
+3. Skip empty or single-character prompts and messages beginning with `/clear`. Take the first remaining prompt, bounded by `slice(0, 2000)`.
 
-If the plugin helpfully renames it back, I’m uninstalling my own plugin.
+That last bound is in JavaScript string units, not tokens. It also applies **after** parsing. It limits what I send to the generator, not the amount of session data I read from disk.
 
-So it remembers which titles it set. A refresh can regenerate one it owns. A manual label gets left alone. I also keep enough state to recover if updating the pane works but updating the tab fails. The next attempt can finish the rename without asking the model to come up with another title.
+## Generating one label
 
-There’s still a tiny gap between checking the label and telling Herdr to change it. I check again just before the rename, but those are two calls. If I type a new name at exactly the wrong moment I can still lose that race.
+I launch `jcode run` with `execFile` and an argument array, close standard input and request JSON with `--tool-profile none`. I remove the Herdr environment variables from the child and disable hooks, MCP and auto-poke. I don’t want the title request participating in the task it’s describing.
 
-I ended up with 30 passing tests using fake executables and temporary session files. My favourite is the one where two foreground clients disagree. The entire test passes because absolutely nothing gets renamed.
+There are two layers of JSON: the CLI report and the model’s answer inside `report.text`. I parse both, remove an optional Markdown fence around the answer and sanitise the result. The title is capped at 36 characters and the description at 100. A timeout or malformed response falls back to a shortened version of the prompt.
 
-Having solved the very important problem of finding my tabs, I then wanted to know [how fast they were all generating text](/posts/jcode-tps/).
+This still sends a prompt excerpt to the configured provider. Jcode can also save the title request as its own session. And if the fallback runs, the first few words of my prompt can end up on screen during a demo. Turning tools off changes none of that.
+
+## The pane changed. The tab didn’t.
+
+Herdr has two separate writes: `pane report-metadata` and `tab rename`. Suppose I generate *Bluetooth output*. The first command succeeds, then the second fails. On the next focus event I see a nonempty pane title. How do I distinguish my own half-finished rename from a name I typed myself?
+
+I record the intended title before either command and record ownership separately after each successful write. Here’s a simplified trace for a tab that started with a numeric default label:
+
+| Step | Pending target | Confirmed pane | Confirmed tab |
+| --- | --- | --- | --- |
+| Generated | Bluetooth output | empty | empty |
+| Pane updated | Bluetooth output | Bluetooth output | empty |
+| Tab command failed | Bluetooth output | Bluetooth output | empty |
+| Retry completed | empty | Bluetooth output | Bluetooth output |
+
+The next event for the same session can reuse the pending target. It may report the pane metadata again, but it doesn’t have to call the model again. I write state to a temporary file and rename it into place. An exclusive per-pane lock keeps ordinary overlapping invocations from doing the same work twice.
+
+I also reread the tab **after** writing the pane. If I’ve renamed it `DON’T CLOSE` while the model was thinking, that nonnumeric label doesn’t match the one the plugin owns. The plugin leaves it alone. When the agent exits, the cleanup path only restores the tab number if the current label still matches the plugin’s previous title.
+
+There are two limits. The update path treats an all-digit label as a default, so a manual name like `2026` is a bad choice. And the final read and rename are separate commands. The lock coordinates my plugin processes, not my fingers. I can still change a label in that gap.
+
+## Testing without renaming my actual tabs
+
+I use temporary session files and fake executables for Herdr and Jcode. The 30 tests include three cases I’d keep even if I rewrote the plugin: conflicting foreground IDs must select no session, a manual rename during generation must survive, and a partial write must recover without a second generation request.
+
+There’s a related identity problem in [my combined Jcode throughput counter](/posts/jcode-tps/). Two clients attached to one conversation should count as one session there too.

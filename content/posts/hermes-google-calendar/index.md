@@ -1,9 +1,9 @@
 ---
-title: "Can I squeeze in half an hour tomorrow?"
+title: "Booking a Google Calendar slot from Hermes after a lost reply"
 date: 2026-11-29
 lastmod: 2026-12-21
-summary: "Finding a gap in Google Calendar is easy until someone books it while I’m looking at it."
-description: "Finding a gap in Google Calendar is easy until someone books it while I’m looking at it."
+summary: "I walk through a 30-minute availability search, the conflict check at confirmation and why a missing event can still block another booking."
+description: "I walk through a 30-minute availability search, the conflict check at confirmation and why a missing event can still block another booking."
 tags: ["Hermes", "Hermes Integrations", "Google Calendar", "APIs"]
 author: "Sean"
 draft: false
@@ -16,82 +16,66 @@ cover:
 
 If the answer is yes, great. Please don’t put a meeting called *Half an hour* on my calendar.
 
-I used a fictional bike workshop to test my Google Calendar integration for Hermes. All I need is thirty minutes to check the brakes on a bicycle. Between the bot showing me a free slot and me deciding to take it, somebody else can book the same time.
+I used a fictional bike workshop to exercise the Google Calendar integration. I want thirty minutes to check the brakes. The awkward question comes after I pick a slot, confirm it and get no reply: **if the next calendar read shows nothing, can I safely book it again?**
 
-## Availability is a window with holes in it
+My candidate deliberately leaves that slot in limbo. Here’s how it gets there.
 
-Google Calendar can report busy ranges. That’s a better starting point for “when am I free?” than asking the model to read a whole day’s worth of event descriptions. The integration can work from intervals. The assistant can translate “tomorrow morning” into the kind of request a person might make. The time handling needs to belong somewhere more predictable than that.
+## Finding half an hour with a cursor
 
-Say the fictional range runs from 9:00 to 11:00, with one busy block from 9:30 to 10:00. A 30-minute request fits at 9:00. Another fits at 10:00. The interpretation of the boundaries matters. If the first appointment starts at 9:30, I can fit something that ends at 9:30. I don’t want to count the shared edge as an overlap.
+Take an illustrative 09:00 to 11:00 search with one busy interval, 09:30 to 10:00. I only need busy times for this. I don’t particularly want an assistant reading meeting descriptions to work out how long a brake inspection takes.
 
-There are uninteresting ways for this to go wrong, which is exactly why I wanted tests for them. A range might be backwards. A duration might be larger than the requested window. The source might report part of the requested set and fail on the rest. If I can’t confirm the schedule for the requested window, I want the result to explain the gap, rather than quietly treating the missing part as free time.
+The availability loop in `hermes_google_calendar/broker.py` has a neat little trick. It appends a zero-length busy interval at the end of the window. That gives the last gap exactly the same treatment as the first.
 
-I also want the resulting times shown in the calendar’s intended timezone. A start time and offset together tell me much more about what will be saved than the phrase “tomorrow at nine.” The calendar service and the adapter can keep a stable meaning for those values across sessions. The next user turn can then refer to the actual proposal without inventing a second interpretation of *tomorrow*.
+```text
+Pseudocode for a search with a duration:
+  cursor = window start
+  for begin, finish in busy intervals followed by (end, end):
+      while cursor + duration <= begin and fewer than 3 slots:
+          offer [cursor, cursor + duration)
+          advance cursor by duration
+      cursor = max(cursor, finish)
+```
 
-## A suggested time isn't an event
+At 09:00 the `<=` lets me finish exactly as the 09:30 appointment starts. The cursor jumps to 10:00. The artificial 11:00 boundary then yields 10:00 and 10:30. Without that last iteration I’d lose an entire free hour. On a completely empty calendar I’d lose the whole morning.
 
-Picking a space on a calendar and creating an event are different operations. The first gives me information. The second changes what I see the next time I open the app.
+These are up to three non-overlapping suggestions, so 10:15 won’t appear even though it fits. The duration must be an integer from 1 to 720 minutes. Leave it out and I get busy intervals without suggested slots. Times come back with offsets in the requested zone. A failed availability read doesn’t give me an empty morning to fill.
 
-I designed the create flow around a preview. It shows the title and time the integration intends to save. I get to see those values before the application can make the change. If I ask for a different title or choose a different slot, that means preparing a new proposal. I don’t want the words “yes, that looks right” to refer to an event the assistant silently rebuilt after showing me something else.
+## What exactly did I agree to?
+
+I used a TodoChoo task as a possible source for the event title. If the choice is between checking the brakes and checking the workshop posters, I’d rather settle that before seeing the preview. The calendar only needs the chosen title.
+
+The preview stores a serialized private, busy event with no guests. The binding and originating message determine the event ID. Ask for the same preview again while it’s pending and I can get the same confirmation code. Change the title or time under that same identity and I get `preview_changed` instead.
 
 {{< figure class="hermes-figure" src="integration-flow-a6ff8271.svg" width="640" height="402" align="center" alt="Check availability again after confirmation. Only a free slot can be booked." caption="An available slot, an accepted proposal, and a saved event each have their own evidence." >}}
 
-This is particularly useful when the title comes from another application. The fixture used a TodoChoo task as a title candidate. If the query returns multiple tasks, I want the assistant to ask which one I mean. I’d be fairly surprised to see a calendar entry called *check the workshop posters* when I wanted to check the bicycle brakes. A selected task supplies a title. It does not have to become a complicated cross-app object before I can use it.
+Confirmation needs a later message. A pending preview expires after 15 minutes or at the start of the event, whichever comes first. If I choose 09:00 and someone books it before I confirm, the fresh busy check records a conflict. Even if they immediately cancel, repeating my confirmation still gets `slot_conflict`. I need a new preview. I didn’t agree to 10:00.
 
-I also differentiate a personal time block from something that contacts another person. In the example I’m putting a note on a calendar I use. An invitation can have side effects beyond that calendar. It deserves a different workflow, including showing who would receive it and agreeing to the send. In this candidate, the fixture exercises event creation without attendees.
+There’s still a race between the last busy read and the provider insert. Neither the preview nor the local SQLite transaction locks somebody else’s calendar client out of that gap.
 
-## The slot can disappear while I look at it
+## The one line I’d look for after a timeout
 
-There’s a small gap between the moment I see the proposal and the moment I decide to use it. If another event is added in that gap, the proposal can still look perfectly reasonable in chat and be wrong for the current calendar.
+I’d check whether the preview reached `attempted`. The broker commits that state **before** calling the provider. Here’s an illustrative failure trace for the 09:00 slot:
 
-So the confirmation path needs a conflict check. In my example, the bike inspection was proposed for 9:00. Someone changes the schedule before I confirm. The right answer is that the slot needs another look. Automatically moving it to 10:00 would be convenient until 10:00 is on the wrong side of a change in my plans. I want a new proposal I can recognize and evaluate.
+```text
+local       pending -> attempted, commit
+provider    creates 09:00 to 09:30 event
+network     insert reply lost
+broker      fetch event by the draft’s ID
+```
 
-This is also why I wanted proposals to expire. The thread might persist for days. An old message is useful history, but confirming an old preview should not be a way of bringing back its original interpretation of a relative date. If I find yesterday’s conversation later, the operation can make me ask again and pick a slot with current data.
+Even a normal insert goes through that last read. `reconcile` checks the ID and a private operation marker, confirmed status, title, start and end instants, privacy, busy status and absence of attendees. A match lets it save a receipt and mark the preview `complete`. A repeat confirmation can now return the receipt without another insert.
 
-Here’s the distinction I’m after.
+Suppose that read fails, returns no event or finds the right ID with the wrong marker. I get `calendar_outcome_unknown`. A retry of the same confirmation goes straight back to reconciliation. A different proposal for 09:15 to 09:45 also gets blocked because it overlaps an unresolved attempt on the same binding. One starting at 09:30 clears that particular check because the comparison uses strict inequalities at both ends.
 
-| What changed | What I want to happen |
-| --- | --- |
-| Same proposal, same slot | Continue with the confirmed request. |
-| I want a different time | Show a new proposal. |
-| Another event took the slot | Ask me to choose again. |
-| The proposal is too old | Recheck against the current calendar. |
+The cost is easiest to see if the broker dies just after committing `attempted` and *before* sending anything. The event might never have existed. The retry still won’t insert it. I’d rather have to investigate that gap than have a timeout turn into permission to book twice.
 
-I don’t need the assistant to decide how to repair every rejected proposal by itself. If it gives me enough information to make the next decision, I’m generally quite happy.
+## The bug that needed an open conversation
 
-## Time on the calendar has several forms
+The simulated provider tests in `test_calendar.py` cover competing confirmations after a lost response, a wrong marker, a permanently ambiguous result, expiry and replay after restart. They can count inserts. They can’t tell me whether Hermes will even have the confirmation tool available.
 
-A timed event can tell me when it begins and ends with offsets. An all-day event is usually represented as calendar dates. A phrase such as “tomorrow morning” is a third thing. It belongs to the conversation until it gets mapped to a window. I wanted the examples to make those differences visible because they are annoyingly easy to mix when everything is printed as a string.
+I hit that one exercising direct tool schemas through the actual messaging path with a scripted model. Preview worked. On the next turn in the already open conversation, the tool list was missing what I needed to confirm. Starting a fresh conversation for each half would have hidden the problem. Keeping the tools available through the warm session let the review and confirmation work together in the retest.
 
-In a fictional test I’d look for half an hour at the boundary of a busy block. Then I’d move the same test to a date where the local clock jumps. The start and end of the search should still refer to a meaningful local period. There isn’t much benefit to an elegant-looking availability chart if it quietly returned the wrong hour because the fixture host happens to be in a different timezone from the calendar.
-
-I also want to confirm the window the person actually asked about. If I requested a time between nine and eleven, a perfectly good slot in the afternoon is a different answer. The tool can tell me none of the checked slots fit. The assistant can then ask if I want it to look further. Expanding the range automatically might be useful someday, but I want the result to show that something changed before treating the new range as the original question.
-
-## The part that stays in the calendar
-
-Once an event has been saved, I want to open the calendar and see what I confirmed. The assistant shouldn't have to keep a second model of every event it created. The useful part to retain for retries is enough evidence to identify the operation and the result it got back. The calendar application remains the authority on what exists now.
-
-That’s helpful because people edit their own calendars. I could move the inspection in the actual calendar app fifteen minutes after creating it through Hermes. A repeat notification about the original operation can identify what it did. It shouldn't write the original event again or describe the old start time as a current calendar fact. If I ask a new availability question, that needs a fresh read.
-
-I separated these cases in the design so that a live retry would never need to guess what the conversation meant days later. The useful unit for creation is one specific confirmed proposal. The useful unit for availability is one specified window. Making both states explicit costs a little bit of interface work. It also gives me a much more pleasant place to start when I have to figure out why I ended up with the wrong half hour.
-
-## The same confirmation can arrive twice
-
-There’s also a delivery problem. What if I confirm an event, the service accepts it, and the reply goes missing? If a second attempt submits another event, I get two blocks for one bike. If the assistant gives up and says it failed, I might manually add another event without realizing the first one is already there.
-
-The candidate keeps a durable record for the confirmed operation. A repeat can recover the existing result. The provider can also be read after an uncertain response so the integration can check whether the expected event already exists. The point is to use evidence about the original operation before deciding what another attempt should do.
-
-This was one of those places where I wrote more tests for uncertainty than for the normal path. In the normal path, I send a request and get an event. That’s lovely. In the other cases, the difference between “I didn’t see a response” and “the event does not exist” is the whole feature.
-
-A receipt in chat needs to refer to the event that was checked. If all I can prove is that the request was submitted and the result is still unknown, that is where the answer should stop. I’d like confirmation to be a thing I can trust enough to avoid opening the calendar for every request. The occasional uncertain result can still tell me when I should open it.
-
-## What I verified in a disposable calendar
-
-I exercised the availability and creation paths with a simulated provider and a synthetic schedule. The fixture controlled the busy block, the slot boundaries, what happened during competing writes, and whether a response was lost after creation. The same setup could confirm one proposal and repeat that confirmation while checking the saved event count.
-
-I also exercised the tool through the actual Hermes messaging path around a scripted model. A later test with direct tool schemas found a difference in a conversation that was already open. The tool list available at the time of confirmation didn’t include what the turn needed. That was a genuine integration bug. The initial preview worked, and a fixture that started another fresh conversation could have made the entire path look healthy. Keeping the relevant tools available through the warm session let the actual review-to-confirm sequence work in the retest.
-
-I’m treating those controlled tests as candidate evidence. They establish what that provider and chat fixture did. They don’t tell me that every natural phrase will choose the right tool, or stand in for an authorized live-calendar write. I want a separate test on the intended service before claiming that kind of result. It’s a very different thing to prove you can save a disposable record and to ask a running integration to change a calendar somebody depends on.
+That’s evidence for the candidate with a synthetic schedule. I haven’t counted it as an authorized write to a live Google Calendar, or as proof that a model will always interpret “tomorrow morning” the way I do.
 
 - [Google Calendar Freebusy API](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query)
 - [Google Calendar Events API](https://developers.google.com/workspace/calendar/api/v3/reference/events)

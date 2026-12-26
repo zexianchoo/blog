@@ -1,7 +1,7 @@
 ---
-title: "Homelab!! Part 2"
+title: "My Proxmox VM had a default route and no reachable gateway"
 date: 2026-08-02
-summary: "what I moved, what I verified, and why I rolled part of it back"
+summary: "I moved Kubernetes compute to a second host, rolled back a VLAN cutover and rejected a disk copy that looked complete."
 tags: ["Homelab", "Proxmox", "Kubernetes", "Networking", "GitOps"]
 author: "Sean"
 showToc: true
@@ -9,7 +9,7 @@ TocOpen: false
 draft: true
 hidemeta: false
 comments: true
-description: "the actual work behind moving my public and private homelab clusters onto a second Proxmox host"
+description: "A migration log covering Layer 2 reachability, rollback checks, datastore snapshots and the difference between backup verification and a usable VM disk."
 disableShare: false
 disableHLJS: false
 hideSummary: false
@@ -26,118 +26,112 @@ cover:
   hiddenInSingle: true
 ---
 
-My [previous homelab article](/posts/homelab-showcase/) ended with two Kubernetes clusters, several LXCs, and one mini PC doing compute, storage, and routing at the same time. Part 2 is the work I did to add a second Proxmox host without pretending the first host was disposable.
+The VM was on the Dell. The address was right. The default route was right. I couldn't reach the gateway.
 
-The plan was simple on paper: keep the original machine as the router and storage server, move more compute to the Dell, and separate public workloads from private ones with VLANs and OPNsense rules.
+I put the old network settings back and left the VM on the Dell. That sounds like half a rollback, but I'd made two separate changes. Moving compute had worked. Moving the network hadn't.
 
-The implementation involved a VM move, a shared-storage path, an off-machine Kubernetes checkpoint, a switch trunk, an address-conflict probe, one failed network cutover, a complete rollback, an isolation test, and a backup verification. This is the actual sequence.
+My [previous homelab article](/posts/homelab-showcase/) ended with one mini PC doing pretty much everything. I wanted a second Proxmox host to take some of the compute load off it. I also wanted OPNsense to enforce separation between workloads. The slightly embarrassing question I should've asked earlier was: **what happens to the first frame the guest sends to find its gateway?**
 
-# The architecture I built
+## What I could move independently
 
 ![Homelab migration topology](migration-topology.svg)
 
-I added the Dell as a second Proxmox node and connected it to the managed switch. The original mini PC still runs OPNsense and exports the shared storage used by the Dell-hosted VM, so it remains a real dependency rather than an “old server.”
-
-The switch carries separate networks for ordinary clients, private infrastructure, IoT devices, public workloads, and guests. The access point serves multiple SSIDs across those networks. Their management interfaces live in only one trust zone each; that does not describe every VLAN they carry.
+I added the Dell to Proxmox and set up the managed switch and access point. A device's management network tells me where I can administer it, not which VLANs it can carry for other devices.
 
 {{< figure src="tp-link-tl-sg108e-switch.jpg" width="720" align="center" alt="TP-Link TL-SG108E eight-port gigabit switch beside its retail box" caption="I configured the managed switch to carry the networks needed by the original host, the Dell, and the access point." >}}
 
 {{< figure src="tp-link-eap225-access-point.jpg" width="560" align="center" alt="White TP-Link EAP225 wireless access point" caption="The access point keeps client SSIDs separated while using a different network for management." >}}
 
-At this stage the topology was deliberately asymmetric: the Dell could run workloads, but the original host still owned routing and storage. That dependency determined what I could safely move and what I had to preserve.
+I restored the public single-node Kubernetes VM onto shared storage and ran it on the Dell. The original disk and VM configuration stayed separate and untouched. I checked that both hosts were online with quorum, that the running VM really used the shared disk and that the guest agent reported the expected interface and route. Kubernetes reported `Ready`. The disk counters showed no failed reads, writes, flushes or unmaps.
 
-# I moved the public cluster's compute first
+The catch with shared storage is in the word *shared*. The mini PC still provided storage and routing. Powering it off wouldn't have been a particularly clever way to celebrate the move.
 
-I restored the public single-node Kubernetes VM onto storage shared by the two Proxmox hosts, then ran that VM on the Dell. The original virtual disk and VM configuration stayed on the first host as the rollback source.
+I also had two very different uses for the word “original”:
 
-The post-move checks were more important than the VM appearing in the Dell's inventory:
+- **Original VM disk:** a fallback from before the compute move. It wouldn't pick up writes made on the new disk.
+- **Original network settings:** something I could reapply to the running copy without discarding any of those writes.
 
-- both Proxmox nodes were online and quorate
-- the VM was running on the Dell from the shared virtual disk
-- the Kubernetes node reported `Ready`
-- the guest agent reported the expected interface and route
-- the virtual disk reported no failed reads, writes, flushes, or unmaps
-- the original disk remained separate and untouched
+For a network failure I wanted the second one. Booting the old copy alongside the new one would also risk duplicating the guest's identity.
 
-That gave me a working compute move with a recoverable source. It did **not** complete the network move.
+## The checkpoint before the interruption
 
-# I made recovery material before touching the network
+I took an embedded etcd snapshot inside the public VM, copied it off the VM, restricted the copy to root and compared the byte count and checksum with the source. Kubernetes was still `Ready` afterwards.
 
-The public cluster uses embedded etcd, so before changing its address I created an etcd snapshot inside the VM. I copied that snapshot off the VM, locked the copy down to the root account, and compared its checksum and byte count with the original.
+That comparison answers “did I copy these bytes intact?” It doesn't exercise a restore. And an etcd snapshot covers Kubernetes state, not the contents of every volume described by that state.
 
-I also saved the active VM configuration and the guest's network configuration before the cutover attempt. I generated the proposed configuration in an isolated directory first instead of editing the only working copy in place.
+I saved the active Proxmox VM configuration and the guest network configuration too. I generated and validated the proposed guest config in a separate directory. I wanted the old virtual NIC assignment and the old guest settings as a **pair**. Restoring an address without putting the NIC back on the corresponding network would leave me with exactly the kind of failure I was trying to undo.
 
-The recovery checkpoint therefore covered three different failure modes:
+## Two tests that both got silence
 
-1. the Kubernetes datastore could be restored from the verified snapshot
-2. the VM's virtual hardware configuration could be reconstructed
-3. the guest could be returned to its previous address and route
+Before stopping Kubernetes, I created a temporary VLAN interface on the Dell and probed for a duplicate of the proposed guest address. Nothing answered. I removed the interface and checked that the running VM hadn't changed.
 
-Kubernetes was still `Ready` after the checkpoint was created and copied.
+Then I stopped Kubernetes cleanly, changed the virtual NIC assignment and applied the staged guest configuration. The new address and default route appeared, but the gateway was unreachable. DNS and internet egress failed too.
 
-# I tested the destination address before using it
+Here's the distinction I care about in hindsight:
 
-Before the service interruption, I created one temporary VLAN interface on the Dell and used duplicate-address-detection probes against the proposed address. Nothing answered, which gave me evidence that the address was not already in use.
+| Test | What a reply would tell me | What silence tells me |
+| --- | --- | --- |
+| Probe the proposed guest address | Someone may already be using it | No conflict observed from this vantage point |
+| Try to reach the expected gateway | A known peer is reachable by that test | I haven't demonstrated a working path to a required peer |
 
-I removed the temporary interface immediately afterward and confirmed the running VM had not changed. The test answered one narrow question—address conflict—and did not claim that routing, DNS, or the firewall were ready.
+An empty segment could pass my first test beautifully. I needed a positive control as well.
 
-# The VLAN cutover failed, so I rolled it back
+### Where the first packet goes
 
-For the guarded cutover attempt, I stopped Kubernetes cleanly, changed the VM's virtual NIC to the public-workload VLAN, and applied the prevalidated guest configuration.
+Here's an illustrative IPv4 trace, **not a packet capture**. Assume a fresh neighbour cache and a conventional directly connected gateway.
 
-The guest acquired the intended address and default route, but it could not reach the gateway. Internet egress and DNS therefore failed too. I stopped at that gate instead of starting Kubernetes in a half-working network.
+```text
+Destination outside the guest prefix
+  route lookup     -> default via gateway, out guest NIC
+  neighbour lookup -> need an Ethernet address for gateway
+  ARP request      -> broadcast: who has gateway?
+  ARP reply        -> gateway MAC, if the peer hears and answers
+  outbound frame   -> gateway MAC, IP destination still the remote host
+```
 
-I restored the saved guest configuration, restored the original virtual NIC assignment, and applied the old network state. The VM returned to its previous address, Kubernetes started successfully, the node returned to `Ready`, and the shared disk still reported zero I/O failures.
+I can install the first line entirely inside the guest. To get the reply I need a working Layer 2 path in both directions. A default route in the output of `ip route` says nothing about that exchange.
 
-The rollback was not cleanup after the “real” work. It was part of the work.
+For a repeat attempt I'd compare `ip route get <off-link-address>` with `ip neigh show` after generating traffic. An unresolved next hop would send me looking at bridge membership and tagging. A resolved neighbour with failed external connections would move forwarding and firewall policy higher up my list. A failed ping alone can't distinguish those cases.
+
+## Roll back first, diagnose second
+
+I didn't start Kubernetes on the broken network. I restored the guest configuration and virtual NIC assignment, applied the old network state and checked the previous address. Kubernetes started and the node returned to `Ready`. The shared disk still showed zero I/O failures.
 
 {{< figure src="network-diagnosis-stack.svg" width="760" align="center" alt="Network diagnosis stack separating host capability, VLAN configuration, DHCP, DNS, firewall policy, and the public origin" caption="The failed gateway check stopped the cutover before Kubernetes or application health could be mistaken for network success." >}}
 
-# I found the actual network blocker
+The switch and the Dell bridge were carrying the VLAN. The break was at the other end: the incoming trunk and the gateway interface landed on separate software bridges without a forwarding path between them. The broadcast couldn't get from one to the other. Having the right VLAN on the switch didn't join those bridges.
 
-The switch and the Dell bridge were carrying the public VLAN correctly. The missing link was on the original host: the public network existed on an isolated software bridge, while the physical switch trunk terminated on a different bridge.
+The fix would involve changing the bridge design or where OPNsense handles the VLAN. That's a change to a shared dependency, with quite a few more potential victims than my one VM. I left it for a separate cutover.
 
-In other words, the VLAN frames arriving from the Dell had no path to the router interface that owned the public gateway. This was not a bad Kubernetes manifest, a stale DNS record, or an application problem. It was a Layer 2 topology gap.
+Next time I'd use a disposable endpoint with the same intended attachment as the guest and verify a known gateway responds **before** scheduling downtime. I'd still check for an address conflict separately.
 
-Fixing it requires a deliberate bridge or OPNsense VLAN redesign. I left that change out of the failed attempt because it expands the blast radius from one workload to the network used by every public service.
+## A negative test needs a working control
 
-# I tested the private-cluster design separately
+For the private workload I checked the source VM, datastore, persistent volumes, routes, memory pressure, allocated disk, backups and available capacity on the Dell. The cluster was healthy. Its persistent volumes were inside the VM's main disk, so a Kubernetes datastore copy alone wouldn't get me very far.
 
-The private cluster has different requirements because its persistent data and administrative services must not become reachable from the public-workload network.
+I used an empty, disposable network namespace to exercise the proposed isolation boundary without moving the VM. The intended untagged path could reach its gateway. Guest-generated tagged traffic for two other networks couldn't resolve their gateways. I removed the probe afterwards.
 
-I inventoried the source VM, Kubernetes datastore, persistent volumes, routes, memory pressure, disk allocation, backup state, and Dell capacity. That inspection found the private cluster healthy on the original host, with its persistent volumes contained inside the VM's main disk.
+That positive result is important. If every test had failed, I could've built a wonderfully secure unplugged cable.
 
-I then tested the proposed Dell network boundary with a disposable empty network namespace. The native private path could reach its gateway, while guest-generated traffic tagged for the IoT and public networks could not resolve either gateway. The probe was removed after the test.
+I also checked representative private destinations and ports from the public side. Those attempts were blocked, while required DNS and outbound access still worked on the private side. That's evidence for those particular flows. It doesn't tell me which rule stopped them. I still want matching firewall logs for the routed tests before cutover. A frame dropped at Layer 2 might never reach the firewall at all.
 
-From the public cluster I also tested representative private destinations and service ports; they were blocked. The private side retained its required DNS and internet egress. This gave me data-plane evidence for the isolation design, although I still want matching firewall-log evidence before a private-cluster cutover.
+## The backup said OK. The copy said broken pipe.
 
-# The backup passed; the disk copy did not
+This cluster used SQLite rather than embedded etcd. I made a consistent online datastore copy, ran an integrity check and recorded a checksum. Separately, I created an encrypted Proxmox Backup Server recovery point and waited for verification on that exact snapshot to show `OK`.
 
-Before moving the large private VM, I created a consistent online copy of its Kubernetes SQLite datastore, ran an integrity check, and recorded a checksum. I also created an encrypted Proxmox Backup Server recovery point.
+The later disk transfer failed with a broken pipe. It left a large raw file on shared storage. It wasn't attached to anything and hadn't passed a consistency check.
 
-I did not count the backup as good just because it existed or showed an encryption badge. I checked the exact snapshot row and waited for the verification result to report `OK`.
+Here's why I didn't care how convincing the file size looked. Imagine a copy tool sets a destination's logical length to match the source before streaming blocks. If the stream dies halfway through, the length can still match perfectly. That's an illustrative failure mode, not a diagnosis of how my transfer failed. A broken pipe tells me the writer lost its reader, not why the reader went away or which blocks made it to stable storage.
 
-The later disk-copy attempt failed with a broken pipe. It left a large raw file on the shared storage, but that file was unattached and had not passed a consistency check. The production VM was still running from its original disk.
-
-So I treated the copy as failed. I did not attach it, promote it, overwrite the source, or describe the private workload as migrated. A full-sized file is not proof of a valid virtual disk.
-
-# What is actually complete
+The backup verification belonged to the backup. It couldn't vouch for a different file produced by a failed transfer. I left the raw file unattached and the production VM on its original disk.
 
 {{< figure src="migration-gates.svg" width="760" align="center" alt="Six workload migration gates from preserving the source through backup verification, real-journey testing, cutover, and observation" caption="These are the gates I used while doing the work, including the rollback points." >}}
 
-| Work item | Result |
-| --- | --- |
-| Add the Dell as a second Proxmox compute host | Complete |
-| Run the public Kubernetes VM on Dell-backed shared storage | Complete |
-| Preserve the original public VM disk and configuration | Complete |
-| Create and verify an off-VM etcd checkpoint | Complete |
-| Probe the proposed public address without changing production | Complete |
-| Move the public VM onto its final network | Rolled back after the gateway check failed |
-| Identify the failed network path | Complete: the public bridge did not reach the physical trunk |
-| Prove the proposed private access-mode isolation | Complete at the data plane; firewall-log correlation remains |
-| Verify an encrypted recovery point for the private VM | Complete |
-| Copy and cut over the private VM | Not complete; the copy failed and the source remains authoritative |
+## Where I stopped
 
-The Dell now does real work, but the migration is intentionally incomplete. The original host still routes the network, exports shared storage, and owns the authoritative private-cluster disk. The public cluster's final VLAN move needs a network redesign, and the private cluster needs a new copy strategy plus the remaining isolation checks.
+| Workload | Running state | What I'd require next |
+| --- | --- | --- |
+| Public | Compute moved to the Dell, shared disk active, network change reverted | Repair the Layer 2 path, prove gateway reachability, then retest DNS, egress and an application request |
+| Private | Original VM and disk still authoritative, encrypted backup verified | Correlate isolation checks with firewall logs and produce a consistent replacement disk that I can validate in isolation |
 
-That is less satisfying than a clean “everything migrated” ending, but it is the accurate state of the homelab—and I still have a rollback path.
+I haven't demonstrated a full restore or finished either cutover. The useful result is that I can point to the disk taking writes for each workload, and I know which change to undo without winding back those writes. That's a much better stopping point than “there's a really big file on the Dell somewhere.”

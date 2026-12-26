@@ -1,9 +1,9 @@
 ---
-title: "What did we decide to put on the sign?"
+title: "Debugging Hindsight recall in Hermes: source labels and duplicate writes"
 date: 2026-11-29
 lastmod: 2026-12-21
-summary: "I gave Hindsight two workshop names and went looking for the message that settled it."
-description: "I gave Hindsight two workshop names and went looking for the message that settled it."
+summary: "A ranked Hindsight result can point to the wrong workshop name. I trace what survives recall and how a lost write receipt can turn one decision into two copies."
+description: "A ranked Hindsight result can point to the wrong workshop name. I trace what survives recall and how a lost write receipt can turn one decision into two copies."
 tags: ["Hermes", "Hermes Integrations", "Hindsight", "Self-Hosting"]
 author: "Sean"
 draft: false
@@ -12,75 +12,71 @@ cover:
   alt: "A wrench in a speech bubble stands out among older conversations."
 ---
 
-Imagine you’re printing a sign for a workshop. The committee kicked around two names, agreed on *Repair Lab* and promptly buried the decision under several weeks of chat. Which name comes up first if the losing suggestion got the most discussion?
+I want to print a workshop sign. We spent weeks discussing *Fixing Club*, picked *Repair Lab* in one message and moved on. If I ask Hermes what goes on the sign and it says *Fixing Club*, where do I start debugging?
 
-That’s my made-up test case for plugging Hindsight into Hermes. I want the message where somebody actually picked the name. Preferably before I pay for the sign.
+I’d like to see what Hindsight returned before I start fiddling with the search query. Finding the wrong message and misreading the right pair of messages are two very different bugs.
 
-## Saving and looking something up are different jobs
+## Give the losing name every chance to win
 
-Hindsight is an open-source memory service with separate operations for writing evidence and retrieving relevant memories. For an assistant, that gives me an interesting split. I can decide what is useful to retain, then work out how to bring the right part of it back when there’s a relevant question. A recall result can include an attributed piece of evidence instead of just a little bit of prose.
+Here’s my fictional committee’s paper trail. The dates and notes are illustrative, not a transcript or an actual ranking.
 
-I like this distinction because a conversation has many things that shouldn’t become lasting facts. “Maybe put *Fixing Club* on the sign” is a proposal. “Use *Repair Lab* on the sign” could be the following decision. Storing both sentences as identical preferences would make the later lookup rather less useful than keeping the conversation open.
+| Evidence date | Note |
+| --- | --- |
+| May 2 | “Maybe put Fixing Club on the workshop sign?” |
+| May 5 | “Here’s the Fixing Club sign mock-up.” |
+| May 8 | “Approved for printing: Repair Lab.” |
 
-What I want to carry into storage is enough to understand where an item came from and when it was valid. In a synthetic import that could mean a source record identifier and a date. The latter needs to be the date of the evidence. If I import an old discussion on Tuesday, I don’t want its decision to look like it happened on Tuesday. Import time can be useful in operations. It means something different from the time a decision was made.
-
-This is also where the application needs to know which material was eligible for a particular recall. A model can rank text by meaning. A permission decision has to happen before I let it use restricted text. I kept the checks for what can be retrieved separate from the ranking because the most relevant result can still be one I shouldn’t serve in that context.
-
-## A search term is only an approximation
-
-A person can call the same thing a sign, a poster, a placard, or the thing we’re putting by the door. A lookup that depends on matching the exact original phrase will miss plenty of questions that sound entirely reasonable to me.
-
-Ranked recall gives me a better way to find candidates. I can judge more than the presence of the exact word. I still need to inspect what got returned. A highly ranked memory is evidence that the system found something relevant. It cannot decide whether *Fixing Club* was a rejected draft or the actual decision. Dates and source text still matter.
+The first two notes have the exact word *sign*. My favourite one doesn’t. If I ask “what did we decide to put by the door?”, I want ranked recall to find candidates even when the words don’t line up. Then I want to know whether the May 8 note made it into those candidates.
 
 {{< figure class="hermes-figure" src="integration-flow-f81bfa68.svg" width="640" height="346" align="center" alt="The earlier draft and later decision both match the query. Only one settled the name." caption="Relevance finds candidates. A dated, attributable decision gives me a reason to trust the answer." >}}
 
-A useful answer from the example might say, “The later workshop note says to use *Repair Lab* on the sign.” I can see where the answer came from and why it may differ from an earlier recollection. If the source is ambiguous, I’d rather see the two possibilities than have the assistant blend them into a name neither note mentioned.
+If I only get the first two, I’ve got a proposal and a mock-up. I’d check whether the approval was retained, eligible for this conversation and retrievable before blaming the model for missing it. I wouldn’t broaden access just to get a better match.
 
-I also want to be able to ask “which discussion was that?” without guessing again from scratch. The second turn is a useful test. If attribution disappears after the first answer, I can ask a follow-up and get a confident explanation with no connection to the record I was asking about. The source reference should travel with the result as far as it needs to be usable.
+If all three come back, I can ask a much better question: did the answer use “approved for printing”? Swap that phrase for “another idea” and I’d expect the answer to change. May 8 is still the newest note, but now I have two candidates and no decision. That’s the counterexample I’d use to catch a system that just picks the latest date.
 
-There’s a less exciting part of a ranked system here. If I only show it a small set of eligible documents, the answer may be no match. That may be exactly right. If the service times out, the lookup didn't complete. Those two cases need distinct outcomes for much the same reason as a file search. An unavailable memory service is very weak evidence that nobody ever made the decision.
+## How far can I follow a source label?
 
-## Duplicate evidence is a surprisingly useful bug
+The gateway’s `format-recall-provenance.py` makes a small change to the Hindsight plugin. The formatter keeps the result text and the existing mention and occurrence information. It looks for `source` in dictionary metadata and appends a label for a short list of known origins: `chatgpt`, `codex`, `hermes` and `hermes-legacy`. An unrecognised origin gets no suffix.
 
-When I import synthetic conversations, I want to be able to retry a batch without filling the store with multiple copies of the same decision. This matters when something interrupts a job after it writes some records and before it reports success. Starting the import from the beginning is reasonable if the importer can recognize the evidence it already read.
+For example, with no date fragments, the formatted text could look like this:
 
-I kept source provenance stable in the importer tests. The same original material should keep its identity on replay. If what’s in the store already matches the upcoming record, the importer has a reason to skip creating a second one. If the next attempt appears to describe different material under the same identity, that needs review instead of being counted as an ordinary successful retry.
+```text
+Approved for printing: Repair Lab. [source: hermes]
+```
 
-This is partly a data-quality problem. If one sentence is copied repeatedly, a recall result can look like several independent records support a fact when there was only one conversation. I would rather teach the importer what it has already processed than ask the model to work out how many of its search results are actually duplicates.
+Now ask “which discussion was that?” I can tell you the origin from that suffix. I can’t tell you which of a dozen discussions in Hermes it came from. I need a resolvable reference to the original evidence for that. And if the recalled text is an extracted fact, I shouldn’t present it as a verbatim quote from the committee.
 
-I also like using two dates in an import example. In the fictional committee story, the proposed name comes from one discussion and the decision comes from another. Both can be loaded on the same day without becoming equally recent. That is a small thing to verify, and it affects how useful the answer feels the first time I ask about a change.
+The same patch changes what gets captured on the way in. It keeps user text, assistant text and the author label, dropping the separate tool-call lines from that capture. Anything the assistant repeats in its own prose is still prose. I wouldn’t treat this as a general-purpose redactor.
 
-## What I leave out matters to the result
+I also don’t want a plugin update to silently undo either change. The patch checks the original file digest and expects a single matching fragment. For an already patched file it reverses the substitution in memory and checks the digest again. An unexpected edit stops the patch for review. That’s a maintenance cost I can see at install time rather than discovering it when every source label disappears.
 
-I found it helpful to distinguish the message I keep from the fact a retrieval system can derive from it. The message can record that someone offered *Fixing Club* as an idea. An extracted memory might compress that into “workshop sign idea was Fixing Club.” Useful, as long as the word *idea* stays attached. A later note might record the actual decision. The system should be able to point me back to evidence for both rather than replacing one with a tidier summary and losing the context.
+## Did I save it twice?
 
-A lookup can also surface old or withdrawn material. If the example committee wants an abandoned idea removed from future recommendations, keeping a copy of the original words in a different index can make it show up again when I least expect it. The design work I cared about was making the lookup depend on eligible evidence whose source can still be identified. I’d rather get a short “I don’t have a current source for that” than discover that the same withdrawn item can live on in a distilled answer.
+Suppose I import all three notes on May 10. I want to keep the original evidence dates and stable source identities. Otherwise a retry on May 11 could make an old suggestion look both newer and better corroborated. In the importer tests I kept the provenance stable across replays.
 
-I don’t expect memory to answer every ordinary question. If I ask for the weather, loading up the name of an old workshop is probably going to be a waste of context for everyone involved. Even within the synthetic committee example, “how do I design a sign?” is a different request from “what did we decide to put on this sign?” The first might use no memory at all. The second is where I want the ranked lookup to help.
+There’s a particularly nice failure case in a **separate** Hindsight document writer, `FamilyDocuments.retain` in `hindsight_documents.py`. The store saves the document, then the transport loses the response. From the caller’s end that looks remarkably like a write that never happened.
 
-## The result needs enough detail for me to disagree
+Here’s the retry logic in abbreviated pseudocode, after input validation:
 
-One of the more useful results is two genuinely competing pieces of evidence. Suppose the workshop notes mention one name in a planning document and another in a later design file. The assistant shouldn’t just return the second one because it’s more recent if neither note says who approved it. It can show both dates, mention the difference and ask whether there’s another decision record. That is still a useful answer. It reduces the search space and preserves the reason I’m uncertain.
+```text
+existing = read(desired.identifier)
+if existing == desired: return success
+if existing != expected_previous: stop for conflict
+write replacement synchronously
+check the receipt and read back the desired document
+```
 
-A fixture for that case needs more than one perfect record and one unrelated record. If I seed equally plausible candidates and a later decided version, I can look for whether the explanation uses the evidence that distinguishes them. I also want to see the no-result case after deliberately removing the supporting record. The answer should get weaker when the evidence gets weaker. It is very easy to make a useful-looking demo in which there was only one possible answer.
+For a new document the expected previous state is absence. On the first attempt the read finds nothing, the write succeeds and the caller gets an error. On retry, rebuilding the same desired document lets the first comparison succeed. No second write. If somebody edited the document in between, neither comparison matches and the writer stops.
 
-What I’d keep from the project is this kind of test design. For memory, guessing the right words is a rather low standard. Recovering a dated, attributable decision through the tool, then showing why the answer changes when I take away the evidence, is the more interesting thing to prove.
+`test_replay_after_transport_loses_a_successful_write` interrupts the fake transport after persistence, constructs a fresh writer and retries. The assertion I care about counts `POST` calls across both attempts: **one**. Recreating the writer helps rule out a convenient explanation like “the first object remembered doing it.” This test covers a lost response, not two concurrent writers racing between the read and the replacement.
 
-## I wanted to test restore, too
+## An empty memory can look perfectly healthy
 
-A service can be ready while its useful records are missing or inaccessible. That gets especially interesting for memory because the empty version may still respond. “I don’t remember anything about that” is a normal-looking answer even if the actual issue is that the data didn’t make it into a restored instance.
+In an isolated restore rehearsal I checked the synthetic documents against their expected text, checked retrieval and followed the underlying source references. Those give me three places to look if the sign question goes wrong after a restore. Missing text sends me back to the restored data. Present text that never comes back in recall sends me to retrieval. A useful answer with a dead reference leaves me unable to check the original wording.
 
-In an isolated restore rehearsal, I checked that the fixture documents were present and matched their expected text. I also checked retrieval and that the underlying source references resolved. Those answer different questions. A row can exist without being retrievable in the way the application uses it. A search result can contain text and still point to evidence I can’t look up.
+On the running chat path I verified explicit ranked recall and a follow-up. Prefetch timed out during that same verification. I keep those results separate because an automatic lookup that didn’t finish tells me nothing about whether the approval exists. The fixtures also covered refusal, timeouts and ordinary turns that didn’t need recall.
 
-The restore checks used invented data and the memory store’s actual backing services. I wanted a data test without dragging an actual conversation through yet another copy just to prove the backup works. There’s plenty to verify with a handful of synthetic records if they include the awkward cases, such as two similarly worded suggestions, a decision, and a date that should survive replay.
-
-A bulk import or another client adds a new acceptance test. A synthetic record recalled from one chat tells me something useful about that route. It is not evidence that every client can connect, that each unrelated workspace gets the intended result, or that an importer has finished processing a collection. I keep those questions open until I’ve exercised the relevant path.
-
-## What I observed with the running integration
-
-I verified an explicit ranked recall and a follow-up through the running chat path. A prefetch attempt timed out in the same verification, so I kept that behavior separate from the explicit lookup that worked. I’m much more comfortable saying “this recall path worked” than saying “the assistant always remembers.” One of those statements is something I can actually check.
-
-The other checks used fixtures around the tool and retrieval path. I could observe how a result was attributed, what happened if the memory service refused or timed out, and whether a casual turn needed to call recall at all. Those checks also made one of the tradeoffs fairly obvious. Putting recall behind every ordinary reply can add time and pull irrelevant history into questions that have nothing to do with it. Waiting for a useful question can be more predictable, but it also means I need the assistant to recognize when there’s something to look up.
+“How do I design a sign?” is one of those questions I’m quite happy to answer without excavating the committee minutes. “What did we approve?” is the one where I want the receipt before I pay the printer.
 
 - [Hindsight source](https://github.com/vectorize-io/hindsight)
 - [Hermes Agent source and docs](https://github.com/NousResearch/hermes-agent)

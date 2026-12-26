@@ -1,7 +1,7 @@
 ---
-title: "TodoChoo."
+title: "TodoChoo: One Telegram voice note, one PostgreSQL task"
 date: 2026-08-01
-summary: "surely a todo app did not need all of this"
+summary: "What happens when my Go bot saves a task and dies before replying? I trace the replay through transcription, a PostgreSQL transaction and the iPhone task list."
 tags: ["Golang", "TypeScript", "SwiftUI", "MCP", "Product Engineering"]
 author: "Sean"
 showToc: true
@@ -9,7 +9,7 @@ TocOpen: false
 draft: true
 hidemeta: false
 comments: true
-description: "a todo app which somehow became a distributed systems project"
+description: "How TodoChoo identifies a Telegram update, rolls back a failed insert and distinguishes a replay from a second grocery reminder."
 disableShare: false
 disableHLJS: false
 hideSummary: false
@@ -25,198 +25,109 @@ cover:
   hiddenInSingle: true
 ---
 
-Every developer eventually makes a todo app.
+Suppose I send my Telegram bot a voice note to buy coffee filters. No reply. I open TodoChoo on my phone and there they are.
 
-Mine somehow ended up with a Go backend, TanStack Start, PostgreSQL, a Telegram bot, voice transcription, MCP, a native iOS app, offline reconciliation, attachments, recurrence, and way too many tests.
+Here's the debugging question: **if Telegram delivers that update again, do I get a second task? What if I get impatient and record the same thing again myself?**
 
-I called it **TodoChoo** because apparently I enjoy committing to a bit.
+Those are two different cases. In the first I want one task. In the second the bot has no idea whether I've forgotten about the first box of filters or I actually want two. I'd rather give it an Undo button than have it decide that for me.
 
-At first, this was just supposed to be a clean self-hosted task manager for myself. I wanted an inbox, Today and Upcoming views, projects, tags, recurring tasks, a calendar, and both list and Kanban layouts.
-
-Once all of that existed, I kept thinking of new places where I wanted to create tasks.
-
-That was the beginning of the problem.
-
-Here is the real web client running against an isolated local account:
+I started TodoChoo because I wanted a self-hosted inbox, a calendar and a Kanban board. I called it TodoChoo because apparently I enjoy committing to a bit. Here's the TanStack Start web client with an isolated local account:
 
 {{< demo-video src="demo.mp4" poster="demo-poster.jpg" title="TodoChoo web app demo" caption="A real local session using synthetic data: create two tasks, filter the list, complete one, and switch to Kanban." >}}
 
-# Four doors into the same task
-
-The web frontend uses TanStack Start, React, TypeScript, Zustand, and Tailwind. The backend is written in Go with `chi`, and PostgreSQL is the source of truth.
+The problem with making a nice task editor is that when I think of something to buy, I'm usually already in Telegram.
 
 ![TodoChoo multi-client architecture](multi-client-architecture.svg)
 
-This is the organizing idea of the product: web, iPhone, Telegram, and Codex are not four partial databases. They are four doors into one task system.
+The Go backend has to make the same task visible to the web app, my SwiftUI client and the tools I've connected over MCP. Let's follow one grocery reminder through it.
 
-## Door one: the web app
+## How much work happens before I know it's a duplicate?
 
-The web interface is the widest view. It is where I organize projects, switch between focused lists and Kanban, drag tasks on the calendar, manage tags and recurrence, and deal with attachments. It is the place for arranging work, not necessarily the fastest place to capture it.
+Quite a lot, unfortunately. In `backend/internal/bot/voice.go`, `processVoice` sends a transcription status, resolves the Telegram file, downloads it into a private temporary directory, converts the Ogg input to WebM and hands the result to the transcriber. I used Groq's Whisper endpoint. The handler defers removal of the directory so returning early on a conversion error takes the cleanup path too.
 
-The demo at the top shows this web client creating, filtering, completing, and reorganizing synthetic tasks.
-
-The basic task features are:
-
-1. Inbox, Today, Upcoming, Overdue, and Completed views
-2. Projects and tags
-3. List and Kanban layouts
-4. Calendar views and drag-to-reschedule
-5. Due dates, priorities, subtasks, and recurrence
-6. Multiple image attachments
-7. Import / export
-
-Honestly, normal CRUD was not the hard part. The hard part was making all of the different clients agree on whether the CRUD actually happened.
-
-# Door two: Telegram voice notes
-
-Telegram quickly became one of my favorite ways to add a task because it is already open on my phone most of the time.
-
-Plain text messages create tasks, but I also wanted voice notes for when typing is annoying. The backend downloads the recording into a private temporary directory, converts it into a predictable audio format, sends it to Groq's Whisper transcription endpoint, creates the task, and deletes the temporary audio.
-
-The first demo was pretty easy. I sent a voice note and a task appeared. Yay!
-
-Then came all of the less fun questions:
-
-- What if Telegram sends the same update twice?
-- What if the backend creates the task and dies before acknowledging it?
-- What if two replicas start polling at the same time?
-- What if the transcription is completely wrong?
-
-I store Telegram update IDs transactionally so a redelivery does not create the same task twice. A PostgreSQL advisory lock ensures only one backend replica polls Telegram, while still allowing another replica to take over if the first one dies.
-
-The task service returns whether this Telegram update actually created a row, so a replay can be acknowledged without duplicating the task:
+One little detail I like is how `downloadVoice` handles a response with no useful content length. Here's the Go excerpt:
 
 ```go
-text, err := b.transcriber.Transcribe(ctx, outputPath)
+written, err := io.Copy(file, io.LimitReader(resp.Body, b.voice.maxBytes+1))
 if err != nil {
-	b.send(tgbotapi.NewMessage(chatID, "I couldn’t transcribe that voice note. Please try again."))
-	return
+    return fmt.Errorf("save temporary audio: %w", err)
 }
-
-task, created, err := b.tasks.CreateFromTelegram(
-	ctx, b.botID, updateID, userID, text,
-)
-if err != nil {
-	b.send(tgbotapi.NewMessage(chatID, "I transcribed the note but couldn’t save the task. Please try again."))
-	return
+if written > b.voice.maxBytes {
+    return fmt.Errorf("download exceeds size limit")
 }
-if !created {
-	b.send(tgbotapi.NewMessage(chatID, "This voice note was already processed, so I didn’t create a duplicate."))
-	return
-}
-b.sendTaskCreated(chatID, task)
 ```
 
-`updateID` is part of the durable identity; the friendly duplicate message is backed by a database decision, not an in-memory guess.
+Why the extra byte? With an illustrative cap of 100 bytes, a reader limited to 100 would give me 100 bytes for both a valid 100-byte recording and a truncated 101-byte recording. Letting one extra byte through gives me evidence to reject the latter. `TestDownloadVoiceRejectsUnknownOversizedBody` covers the missing-length case.
 
-Newly created tasks also get an Undo button. Voice capture should be fast, but it should not trap me with a task called “buy four fee filters” because Whisper had a rough day.
+Only after transcription does the handler call `CreateFromTelegram`. The text path uses the same service. For example, sending the **text** `buy coffee filters !high` gives `ParseQuickTask` a literal priority marker it can remove, leaving the title `buy coffee filters` and priority `high`. I'm not relying on Whisper to spell out punctuation.
 
-This was one of those features where the first 80% took a few hours and the last 20% became a distributed systems lecture.
+Now I have a title. I still wouldn't use it as a duplicate check. Two legitimate tasks can have the same title, and two transcriptions of the same recording needn't agree.
 
-# Door three: a deliberately narrow MCP
+## The insert that decides whether I get a task
 
-Of course, I also wanted Codex to create tasks.
+In `backend/internal/db/telegram.go`, `CreateTelegramTask` begins a transaction. This is the first SQL statement inside it:
 
-TodoChoo started with a small MCP endpoint and two operations, creating and listing tasks.
+```sql
+INSERT INTO telegram_processed_updates (bot_id, update_id)
+VALUES ($1, $2)
+ON CONFLICT (bot_id, update_id) DO NOTHING
+```
 
-I made separate MCP credentials instead of reusing the normal web session token. The connection wizard shows the secret once, the backend only stores its hash, and the user can revoke it without logging out their browser or phone.
+I'm claiming an update for a particular bot. The return value I care about is `RowsAffected()`.
 
-It would have been much easier to give the MCP client a normal API token and let it call everything. It also would have been a pretty bad security design.
+* **One row:** insert a pending task, get its ID with `RETURNING id`, write the ID back onto the claim and commit. Only then return `created = true`.
+* **Zero rows:** look up the task ID on the existing claim. On a normal replay the repository returns that ID with `created = false`. The voice handler sends a replay acknowledgement rather than another task confirmation.
 
-I think AI integrations are much less scary when they are treated like a normal untrusted client with two explicit permissions instead of some magical superuser living inside the app.
+Here's an **illustrative trace**. The letters stand in for IDs. Imagine the process dies immediately after the first commit, before the bot tells me anything useful.
 
-# Door four: the native iPhone app
+```text
+input                 claim inserted?   task ID   created   tasks in inbox
+bot B, update U             yes            T        true           1
+bot B, update U again       no             T        false          1
+bot B, new recording V      yes            S        true           2
+```
 
-The native iOS app was where I started running into all of the state problems which the browser made easy to ignore.
+The second row explains why a replay can tell me the note was already processed even if I never saw the original confirmation. The third explains why I still need Undo. The bot might also have heard “buy four fee filters”, in which case I'd quite like to undo the first one too.
+
+Now move the crash earlier. Suppose I commit the claim separately and then the task insert fails. Every retry sees an update I've supposedly processed, but my inbox is empty. Reverse those two independent commits and I can get two tasks. That's why the claim, task and back-reference share a transaction. The repository defers rollback so a failed insert doesn't leave a committed claim behind.
+
+The transaction doesn't cover the voice download, transcription or reply. I can pay for the work of processing the recording again and still end up with exactly one task. And if no one retries a failed delivery, this code doesn't magically recover it.
+
+## Why bother with a leader lock then?
+
+I'd still rather avoid having two replicas polling the bot. `TryAcquireTelegramLeader` takes a dedicated `*sql.Conn` from the pool and calls `pg_try_advisory_lock`. The lock belongs to a Postgres session. That's why the helper returns the connection as well as a boolean. I need to keep track of the session that acquired it while polling.
+
+Even a perfectly behaved single poller can die between the commit and the reply. Its replacement needs the processed-update row to survive that handoff. I can debug polling contention and repeated inserts separately:
+
+| Question | What the tests actually check |
+| --- | --- |
+| Did the replay insert a second task? | `TestTelegramTaskRepositoryIsIdempotent` submits the same update twice, compares the IDs and creation flags, then counts one task in Postgres. |
+| Can a failed write swallow the update? | `TestTelegramTaskRepositoryRollsBackUpdateClaim` forces a foreign-key failure with an invalid user and counts zero claims for that update. |
+| Can a second connection take the lock while the first holds it? | `TestTelegramLeaderLockIsExclusive` expects the second acquisition to fail and checks acquisition again after closing the first handle. |
+| What does the bot tell me? | `TestProcessVoiceAcknowledgesReplayWithoutCreatingDuplicate` supplies a fake task creator returning `created: false` and checks the status and replay messages. It doesn't touch Postgres. |
+
+The repository replay test is sequential. A test I'd add is to hold the first transaction open, start a second delivery of the same update on another connection, then roll back the first. I'd want the second delivery to create the task. That's a different schedule from replaying an already committed update.
+
+## What if the task is missing on my phone?
 
 {{< figure src="todochoo-native-ui.png" width="390" align="center" alt="TodoChoo native iPhone task list with search, filters, one open task, and tab navigation" caption="A verified simulator render of the API-backed native task list. The deliberately boring screen is the point: capture, find, complete, move on." >}}
 
-What happens when the app launches offline? What if a task exists locally but the request never reached the server? What if the session expires while a cached dashboard is still visible? What if the app says the task changed but PostgreSQL disagrees?
+There's a slightly evil variant of the original question where the write succeeds, the bot replies and the task list is still stale. This is why I care about the read after a write.
 
-I ended up making the client fetch fresh authoritative state after mutations instead of trusting the local success animation forever.
+In the native `TaskStore.create` path, the editor passes an idempotency key with the draft, subtasks and image data. After `createTaskDraft` returns, the store calls `fetchTasks()` to replace its list. Those are two separate awaits. If the fetch throws, I can't conclude from the error alone that the create failed. And a task created by Telegram never went through that editor in the first place. The next successful list fetch is where I'd look for it.
 
 {{< figure src="authoritative-state-loop.svg" width="760" align="center" alt="TodoChoo mutation loop from user action and pending local state through API commit, fresh server fetch, and UI reconciliation" caption="The client can feel responsive without pretending that local optimism outranks PostgreSQL." >}}
 
-I also built reconciliation tests which repeatedly change server state and check that the client eventually matches it. One very important lesson was to inspect the actual Xcode test result for skipped tests.
+I ended up making the same distinction on the Stats screen. Loading, a failed dependency and a successful query over an empty account used to look an awful lot like “nothing here”. Only one of those should tell me I have nothing to do.
 
-I had a lovely green test run once where the live integration had silently skipped because the API environment variable never reached the test host. Technically green. Completely useless.
+The seeded state-machine test in `NativeAPIIntegrationTests.swift` keeps its own expectations, fetches tasks and tags, then compares IDs, titles, statuses, priorities, tag membership and subtask completion by ID. That's much more useful than checking that a row animated away. It exercises the API client, though. It doesn't run a voice note through Telegram and watch a physical iPhone update.
 
-## Building a calm capture surface
+I once got a lovely green Xcode run because the API environment variable never reached the test host and the integration test skipped. Technically green. Completely useless. The Postgres helper in `backend/internal/db/telegram_test.go` can skip too if it can't reach a test database. These days I want to see which scenarios actually ran before I believe the result.
 
-The native app went through several rounds of mockups before I committed to a visual system: a near-black canvas, softly elevated cards, a violet action color, and native controls wherever iOS already had the right interaction.
+## The grocery list goes both ways now
 
-The important decision was not the gradient. It was what **not** to put on the task list.
+A few months later I added an optional daily Telegram brief. I can send the bot a task and have it bring the day's list back to me. I also moved initial data loading for signed-in web routes onto the server and tried a new **Task Tray** icon on iPhone. The screenshot above is from the original build.
 
-The main screen shows search, a tiny set of state filters, the tasks, and one obvious add action. Project, priority, schedule, notes, and recurrence live in the editor instead of becoming a row of permanent dashboard controls. The bottom navigation stays limited to Tasks, Calendar, Stats, and Settings because those are genuinely different destinations, not filters pretending to be navigation.
+For Codex I started with create and list over MCP, using a separately revocable credential rather than handing over my web session. Later I added Hermes pairing and date-range lookup. “What's due next week?” needs the account's local dates. Otherwise I can get the task ID exactly right and still leave it off Tuesday's list.
 
-The task editor follows the same rule. The title and notes are available immediately. Schedule is explicit. Less common metadata sits behind **More details**, but the save action remains visible above the keyboard. I used native switches, pickers, tabs, and accessibility roles because a self-hosted app is not improved by inventing a worse date picker.
-
-None of the polished surfaces are allowed to invent data. Empty metrics, fake streaks, and mockup-only progress numbers never enter the production app. If the API does not support a state yet, the UI does not cosplay as if it does.
-
-That restraint helped more than adding another feature. The backend can be complicated without demanding that the task list feel complicated too.
-
-# What every door has to admit
-
-One of the smaller improvements was separating the Stats screen into:
-
-1. loading
-2. dependency failure
-3. actual empty state
-
-Previously, these could all become some form of “nothing here.” This is convenient for the code and incredibly confusing for the user.
-
-An empty account should explain what will appear later. A failed request should show Retry. Loading should not flash an empty-state message for half a second.
-
-I started applying this everywhere else too. An expired session is not a generic network error. A pending draft is not a confirmed task. A local image preview is not a durable attachment.
-
-It turns out a lot of frontend polish is just being honest about which backend state you are currently in.
-
-# An evidence board, not one green check
-
-TodoChoo now has unit tests, API tests, browser tests, native simulator tests, and targeted product journeys.
-
-I try to keep the evidence split by scenario because one gigantic end-to-end run is extremely annoying to debug. Auth, recurrence, Telegram, MCP, attachments, offline recovery, and native state should fail independently.
-
-I also learnt not to “fix” every flaky local run by adding sleeps and retries. At one point I had Docker, Xcode, multiple simulators, and browser workers fighting on the same laptop. The machine was dying. Increasing every timeout would have made the tests slower without making the product better.
-
-Sometimes the correct result is “the host was completely cooked, rerun this on a clean environment.”
-
-# The finish line keeps moving
-
-There are so many moments where I want to say the app is done:
-
-- code compiles
-- local tests pass
-- GitHub Actions passes
-- iOS simulator passes
-- image is published
-- production responds
-- a real iPhone works
-- a real Telegram voice note works
-- someone besides me actually likes using it
-
-These are unfortunately all different things.
-
-TodoChoo made me much more careful about saying what was actually tested. Simulator success is not TestFlight. CI is not production. Production being up does not mean a customer outcome exists.
-
-Very annoying, but probably good for me.
-
-# A few months later
-
-Apparently the todo app still wanted more doors.
-
-First I added an optional daily task brief to the Telegram bot. That makes Telegram useful in both directions. I can send the app something I need to remember, then have it bring the day’s tasks back to me. I also moved initial data loading for the signed-in web routes onto the server so the first render has something to show.
-
-Then I hooked up Hermes. The pairing lives in Account settings and has its own disconnect control. I also added date-range lookup, because “what’s due next week?” is a fairly normal question and surprisingly awkward if all the tool knows how to do is list today. TodoChoo interprets the range using the account’s local dates. I’d much rather have one place decide where Tuesday starts than get a slightly different Tuesday in every client.
-
-On the iPhone side, I’ve been trying a new icon called **Task Tray**, along with matching artwork on the sign-in screen. I wanted something that looked like a place to drop a task. The task-list demo above is still from the original build.
-
-# The actual todo-app test
-
-I understand why everyone builds a todo app now.
-
-Tasks look simple, but they recur, move between projects, gain images, arrive from multiple clients, get edited offline, and need reminders at the correct local time. They are small enough that I can understand the whole product, but complicated enough to punish every bad assumption I make.
-
-TodoChoo started as a CRUD app with a deliberately goofy name. It ended up teaching me a lot about auth, idempotency, distributed state, native clients, and actually testing product behavior.
-
-I do also use it to remember what I need to buy from the grocery store, so I guess the core feature works too.
+So if the bot goes quiet, I check the inbox before I record the note again. I can make a repeated Telegram update safe to process. I can't make a second recording mean “please retry the first one” just because I happen to need coffee filters.
