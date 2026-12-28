@@ -1,7 +1,7 @@
 ---
 title: "From Telegram to Seafile: tracing a Hermes tool call"
 date: 2026-11-29
-lastmod: 2026-12-21
+lastmod: 2026-12-28
 weight: 1
 summary: "I traced a file lookup through the Hermes gateway, a native plugin and a Unix socket to find out what my Kubernetes rollout had actually verified."
 description: "A walkthrough of tool discovery, process isolation, storage readiness and restart tests for my Hermes deployment."
@@ -96,6 +96,7 @@ For the path from a voice note to a task, read the Telegram and TodoChoo posts t
 - [Telegram voice input and transcription](/posts/hermes-telegram-voice/)
 - [Web search and source verification](/posts/hermes-web-search/)
 - [Image generation and Telegram delivery](/posts/hermes-image-generation/)
+- [Weekly Seattle event picks (not attached yet)](/posts/hermes-event-finder/)
 
 ## Software and docs
 
