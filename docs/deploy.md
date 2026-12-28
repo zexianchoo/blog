@@ -4,7 +4,7 @@ Cloudflare Tunnel forwards the blog hostname to Nginx, which serves a static Hug
 
 ## Build the reviewed commit
 
-Use a clean checkout of the approved merge commit from `origin/main`. In the November 2026 release, Hugo Extended 0.150.0 produced the reviewed artifact. Log the exact Hugo version on each release. Build outside the repository’s tracked `public/` and `resources/` directories.
+Use a clean checkout of the approved merge commit from `origin/main`. Use Hugo 0.173.2 or later (the extended build is not needed). Log the exact Hugo version on each release. Build outside the repository’s tracked `public/` and `resources/` directories.
 
 ```bash
 set -euo pipefail
@@ -136,3 +136,7 @@ Check the canonical public URLs over HTTPS and follow the links from [the posts 
 Confirm the recorded rollback directory belongs to the release currently served. Use `exchange "$current" "$rollback"` to restore the previous webroot, then verify the former public pages and discovery files through both the origin and public HTTPS. After the swap, the rollback directory holds the displaced release.
 
 For reference, the [Hermes article](https://github.com/zexianchoo/blog/pull/3) and [TodoChoo and AOC Media refresh](https://github.com/zexianchoo/blog/pull/4) were deployed together from `c4d1b0d` using this path.
+
+## Theme and local overrides
+
+`themes/PaperMod` is an unmodified copy of upstream [PaperMod](https://github.com/adityatelange/hugo-PaperMod) at `2ede2cd` (2026-12-20). Do not edit it. Site customizations live in `layouts/` and `assets/`, which Hugo prefers over the theme: `layouts/home.html`, `layouts/_partials/{footer,svg}.html` and `assets/css/common/{post-entry,profile_posts}.css`. When updating the theme, compare those overrides with their upstream counterparts.
