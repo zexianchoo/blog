@@ -178,7 +178,7 @@ spec:
               number: 8080
 ```
 
-If you are interested in learning how to set up cloudflare, check out my other post [here](https://blog.seanchoo.top/posts/homelab-intro/).
+If you are interested in learning how to set up cloudflare, check out my other post [here](https://blog.seanchoo.dev/posts/homelab-intro/).
 
 # Tailscale
 Before talking about the private cluster, we will have to talk about tailscale as the VPN. It is a private mesh vpn which uses wireguard tunnels as its backbone. Configuration and authentication is supported by tailscale itself, but otherwise you could realistically make your own.
