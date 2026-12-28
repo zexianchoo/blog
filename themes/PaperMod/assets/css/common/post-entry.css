@@ -2,18 +2,9 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
     justify-content: center;
-    min-height: 100px;
-    max-height: 320px;
+    min-height: 320px;
     margin: var(--gap) 0 calc(var(--gap) * 2) 0;
-    overflow: hidden;
-}
-
-.first-entry:hover,
-.post-entry:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
 }
 
 .first-entry .entry-header {
@@ -24,8 +15,12 @@
 }
 
 .first-entry .entry-header h1 {
-    font-size: 48px;
+    font-size: 34px;
     line-height: 1.3;
+}
+
+.first-entry .entry-header h2 {
+    font-size: 40px;
 }
 
 .first-entry .entry-content {
@@ -39,8 +34,15 @@
 }
 
 .home-info .entry-content {
+    --content-gap: 0.5rem;
     -webkit-line-clamp: unset;
+    margin: 0;
 }
+
+.home-info .social-icons a:first-of-type {
+    padding-inline-start: 0;
+}
+
 
 .post-entry {
     position: relative;
@@ -48,13 +50,14 @@
     padding: var(--gap);
     background: var(--entry);
     border-radius: var(--radius);
-    transition: transform 0.1s;
+    transition: transform 0.25s ease;
     border: 1px solid var(--border);
 }
 
-.first-entry:active,
-.post-entry:active {
-    transform: scale(0.98) translateY(0);
+.post-entry:hover,
+.post-entry:focus-within {
+    transform: translateY(-2px);
+    border-color: var(--tertiary);
 }
 
 .tag-entry .entry-cover {
@@ -77,6 +80,11 @@
     -webkit-line-clamp: 2;
 }
 
+.home-info .entry-content p {
+    margin-block-start: 1em;
+    margin-block-end: 1em;
+}
+
 .entry-footer {
     color: var(--secondary);
     font-size: 13px;
@@ -88,6 +96,7 @@
     right: 0;
     top: 0;
     bottom: 0;
+    border-radius: var(--radius);
 }
 
 .entry-hint {
@@ -103,17 +112,18 @@
     font-size: 14px;
     margin-bottom: var(--gap);
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
 }
 
 .entry-cover img {
     border-radius: var(--radius);
     width: 100%;
     height: auto;
-    max-height: 320px;
-    object-fit: cover;
 }
 
 .entry-cover a {
-    color: var(--secondary);
-    box-shadow: 0 1px 0 var(--primary);
+    text-underline-offset: 0.3rem;
+    text-decoration: underline;
 }

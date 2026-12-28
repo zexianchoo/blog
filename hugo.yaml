@@ -1,5 +1,5 @@
 baseURL: https://blog.seanchoo.dev/
-languageCode: en-us
+locale: en-us
 title: Sean Choo | Always Building.
 theme: ["PaperMod"]
 enableRobotsTXT: true
