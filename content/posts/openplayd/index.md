@@ -5,7 +5,7 @@ summary: "My Mac mirrored its desktop for 33 seconds. Testing direct playback to
 description: "How I tested screen mirroring, direct MP4 and HLS playback, slow downloads and receiver restarts in openplayd, an independent Rust rewrite of UxPlay."
 tags: ["Rust", "AirPlay", "openplayd", "FFmpeg"]
 author: "Sean"
-draft: true
+draft: false
 cover:
   image: "cover.svg"
   alt: "A strip of film runs through a monitor showing a frame of black and white bars."
