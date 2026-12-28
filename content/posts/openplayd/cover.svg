@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" role="img" aria-labelledby="title desc" stroke-linejoin="round" stroke-linecap="round">
+  <title id="title">Seven seconds in</title>
+  <desc id="desc">A diagonal filmstrip passes behind a monitor. The playhead is seven seconds into a 24-second film, showing frame 210 as a row of light and dark stripes.</desc>
+  <defs>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
+      <circle cx="4" cy="4" r="1.6" fill="#ab4030"/>
+    </pattern>
+    <pattern id="holes" width="30" height="14" patternUnits="userSpaceOnUse">
+      <rect x="6" y="1" width="18" height="12" rx="3" fill="#ffb454"/>
+    </pattern>
+    <pattern id="film" width="156" height="104" patternUnits="userSpaceOnUse">
+      <rect x="6" y="4" width="144" height="96" rx="7" fill="#345567"/>
+      <path d="M14 15h12v74H14zM62 15h12v74H62zM86 15h24v74H86z" fill="#77e2c5"/>
+    </pattern>
+  </defs>
+  <rect width="900" height="400" fill="#fa6747"/>
+  <circle cx="450" cy="207" r="356" fill="url(#dots)"/>
+  <circle cx="450" cy="207" r="267" fill="#ffb454"/>
+  <g transform="rotate(-13 450 180)">
+    <rect x="-80" y="106" width="1060" height="168" fill="#aa4335"/>
+    <rect x="-80" y="96" width="1060" height="168" fill="#122331"/>
+    <path fill="url(#holes)" d="M-80 112h1060v14H-80zM-80 238h1060v14H-80z"/>
+    <rect x="-80" width="1060" height="104" fill="url(#film)" transform="translate(0 128)"/>
+  </g>
+  <ellipse cx="466" cy="364" rx="231" ry="14" fill="#ac4232"/>
+  <g stroke="#122331" stroke-width="9">
+    <path fill="#72d8c0" d="M410 283h80l11 70H399z"/>
+    <rect x="327" y="345" width="246" height="16" rx="8" fill="#fff5d7"/>
+    <rect x="205" y="49" width="510" height="264" rx="29" fill="#345567"/>
+    <rect x="195" y="38" width="510" height="264" rx="29" fill="#faf1d4"/>
+  </g>
+  <rect x="218" y="59" width="464" height="222" rx="12" fill="#122331"/>
+  <path fill="#fff9e9" d="M270 83h36v125h-36zM378 83h36v125h-36zM450 83h72v125h-72z"/>
+  <path d="M239 231v28l23-14z" fill="#78eed0"/>
+  <path d="M288 245h360" stroke="#48606e" stroke-width="8"/>
+  <path d="M288 245h105" stroke="#78eed0" stroke-width="8"/>
+  <circle cx="393" cy="245" r="13" fill="#fa6747" stroke="#fff9e9" stroke-width="4"/>
+  <g fill="none" stroke="#fff9e9" stroke-width="8">
+    <path d="M160 63l-28-19M150 96l-39-3M739 257l36 13M731 287l27 30"/>
+  </g>
+</svg>

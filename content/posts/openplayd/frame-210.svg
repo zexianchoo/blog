@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="332" viewBox="0 0 640 332" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+  <title id="title">Reading frame 210 from the decoded picture</title>
+  <desc id="desc">The screen samples the centre of twelve bars, least significant bit first. Bars worth 2, 16, 64 and 128 are white. The sum is 210, the frame at seven seconds in a 30 fps video.</desc>
+  <rect width="640" height="332" rx="22" fill="#122331"/>
+  <g font-weight="700" font-size="24">
+    <text x="32" y="45" fill="#faf7e9">Sample each bar in the middle</text>
+    <text x="608" y="45" fill="#78eed0" text-anchor="end">7 s · 30 fps</text>
+  </g>
+  <rect x="32" y="72" width="576" height="96" fill="#060a0f" stroke="#627686" stroke-width="2"/>
+  <path fill="#faf7e9" d="M80 72h48v96H80z M224 72h48v96h-48z M320 72h96v96h-96z"/>
+  <path fill="none" stroke="#627686" stroke-dasharray="3 5" d="M176 72v96M368 72v96M464 72v96M512 72v96M560 72v96"/>
+  <g fill="#8296a5">
+    <circle cx="56" cy="120" r="5"/><circle cx="152" cy="120" r="5"/>
+    <circle cx="200" cy="120" r="5"/><circle cx="296" cy="120" r="5"/>
+    <circle cx="440" cy="120" r="5"/><circle cx="488" cy="120" r="5"/>
+    <circle cx="536" cy="120" r="5"/><circle cx="584" cy="120" r="5"/>
+  </g>
+  <g fill="#78eed0" stroke="#122331" stroke-width="3">
+    <path fill="none" d="M104 120v48M248 120v48M344 120v48M392 120v48"/>
+    <circle cx="104" cy="120" r="8"/><circle cx="248" cy="120" r="8"/>
+    <circle cx="344" cy="120" r="8"/><circle cx="392" cy="120" r="8"/>
+  </g>
+  <path fill="none" stroke="#78eed0" stroke-width="3" d="M104 168v20M248 168v20M344 168v20M392 168v20"/>
+  <g text-anchor="middle" fill="#78eed0" font-weight="700" font-size="22">
+    <text x="104" y="215">2</text><text x="248" y="215">16</text>
+    <text x="344" y="215">64</text><text x="392" y="215">128</text>
+    <path stroke="#405664" d="M32 241H608"/>
+    <text x="320" y="295" font-size="32" fill="#faf7e9">2 + 16 + 64 + 128 = <tspan fill="#78eed0">210</tspan></text>
+  </g>
+</svg>
